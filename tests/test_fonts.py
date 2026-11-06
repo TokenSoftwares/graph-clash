@@ -77,3 +77,24 @@ import unittest.mock  # noqa: E402
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFontFallback(unittest.TestCase):
+    def test_any_font_loading_error_falls_back(self):
+        get_app()
+        real_font = pygame.font.Font
+        calls = []
+
+        def flaky(path, size):  # simulates the browser build's "can't access resource on platform"
+            calls.append(path)
+            if path is not None:
+                raise RuntimeError("can't access resource on platform")
+            return real_font(None, size)
+
+        theme._fonts.clear()
+        with unittest.mock.patch.object(pygame.font, "Font", side_effect=flaky), \
+                unittest.mock.patch.object(pygame.font, "SysFont", side_effect=RuntimeError("no system fonts")):
+            f = theme.font(23)
+        self.assertIsNotNone(f)
+        self.assertIsNone(calls[-1])
+        theme._fonts.clear()
