@@ -144,6 +144,7 @@ class App:
         self.settings.save()
 
     def _frame(self, dt: float) -> None:
+        t0 = time.perf_counter()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -162,6 +163,7 @@ class App:
             if self._fade_dir == 0:
                 self._guard(self.scene.handle_event, event)
 
+        t1 = time.perf_counter()
         self._guard(self.scene.update, dt)
         if self._fade_dir:
             self._fade += self._fade_dir * dt / self.FADE_TIME
@@ -175,6 +177,7 @@ class App:
                 self._fade = 0.0
                 self._fade_dir = 0
 
+        t2 = time.perf_counter()
         self._guard(self.scene.draw, self.screen)
         if self._fade > 0:
             shade = pygame.Surface(self.screen.get_size())
@@ -183,8 +186,13 @@ class App:
             self.screen.blit(shade, (0, 0))
         self._draw_overlay(dt)
         pygame.display.flip()
+        t3 = time.perf_counter()
         from gfx import draw
         draw.run_warmup(0.003)  # fill font/title caches in idle slices so later screens don't hitch
+        t4 = time.perf_counter()
+        if web.DEBUG and t4 - t0 > 0.08:
+            web.log(f"[slow] {(t4 - t0) * 1000:.0f} ms scene={type(self.scene).__name__} events={(t1 - t0) * 1000:.0f} "
+                    f"update={(t2 - t1) * 1000:.0f} draw={(t3 - t2) * 1000:.0f} warmup={(t4 - t3) * 1000:.0f}")
 
     def _draw_overlay(self, dt: float) -> None:
         from gfx import draw, theme

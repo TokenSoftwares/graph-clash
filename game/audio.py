@@ -72,19 +72,24 @@ class Audio:
 
     # --- synthesis ----------------------------------------------------------------
     def _to_sound(self, samples: list):
+        for _ in self._to_sound_steps(samples):
+            pass
+        return self._built_sound
+
+    def _to_sound_steps(self, samples: list, chunk: int = 4096):
+        """Convert float samples to a mixer Sound, yielding between chunks (stored in ``_built_sound``)."""
+        ch = self.channels
         if self.float_samples:
             arr = array("f")
-            for s in samples:
-                v = max(-1.0, min(1.0, s))
-                for _ in range(self.channels):
-                    arr.append(v)
+            convert = lambda v: max(-1.0, min(1.0, v))  # noqa: E731
         else:
             arr = array("h")
-            for s in samples:
-                v = int(max(-1.0, min(1.0, s)) * 32000)
-                for _ in range(self.channels):
-                    arr.append(v)
-        return pygame.mixer.Sound(buffer=arr.tobytes())
+            convert = lambda v: int(max(-1.0, min(1.0, v)) * 32000)  # noqa: E731
+        for start in range(0, len(samples), chunk):
+            for v in samples[start:start + chunk]:
+                arr.extend((convert(v),) * ch)
+            yield
+        self._built_sound = pygame.mixer.Sound(buffer=arr.tobytes())
 
     def _synth(self, duration: float, fn) -> list:
         n = int(duration * self.freq)
@@ -193,7 +198,8 @@ class Audio:
                     out[start + i] = (v * 0.07 * env + table[int(bp)] * 0.12 * env + pluck * 0.18)
                     if i % 2048 == 0:
                         yield
-            self.music = self._to_sound(out)
+            yield from self._to_sound_steps(out)  # converting 16 s of audio at once froze the browser ~0.5 s
+            self.music = self._built_sound
             self.update_volumes()
             self.music_channel.play(self.music, loops=-1)
             web.log("[audio] music loop ready and playing")
