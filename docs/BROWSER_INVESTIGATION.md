@@ -56,3 +56,41 @@ No changes were needed to the parser, simulator, AI, rendering or input code.
 ## Recommendation
 
 Ship **desktop builds (macOS, then Windows) as the primary 1.0 download**. Offer the **browser version on the same itch.io page as "Play in browser"**, once fonts are bundled and it has been checked in Safari. The browser build costs little to maintain: the code differences are small and isolated in `game/web.py` plus the async loop. It also lowers the barrier for first-time players, which matters for a hot-seat party game. If Safari can't be verified in time, launch desktop-only and add the web build in a 1.0.x update. Nothing in the game needs to change to allow that.
+
+---
+
+## Update — browser polish (Step 2)
+
+Real-browser results after the polish work (Chromium 1.0 and Firefox 157 via Playwright; scripted 6-player match with 1 human + 5 bots):
+
+| Problem | Fix | Before → After (measured) |
+|---|---|---|
+| System fonts missing, math glyphs shown as boxes | Bundled **Inter** (UI) + **JetBrains Mono** (equations), SIL OFL 1.1, in `assets/fonts/` (1.3 MB) for desktop and web. Glyphs a font lacks render as `?` | Every symbol the game draws has a glyph (test-enforced) |
+| Font loading crashed in the browser | pygame-ce/WebAssembly can't open fonts from file objects (`RuntimeError`). Fonts are loaded by path and any error falls back. **Found only by real-browser testing** | Menu ran → error-looped; now fixed |
+| Firefox battle hitches | Glow titles blur at quarter size (2–3× cheaper); banner/result titles pre-rendered in idle frames; LRU caches; glow colours quantised | Firefox worst battle frame **262 → 38–66 ms**; Chromium 22 → 17 ms |
+| ~0.5 s freeze about 6 s after load (looked like a How to Play hitch) | Music sample→buffer conversion now runs in slices | How to Play entry **504–609 → 24–51 ms** worst frame |
+| Desktop-only UI on the web | Fullscreen setting, F11 shortcut and "offline · F11" text hidden. The footer says "click the game once so it receives your keyboard". Quit was already hidden | Verified in screenshots and tests |
+| Settings lost if the tab closes before DONE | Saved on every change in the browser | Survives reload without pressing DONE (both browsers) |
+| Browser blocks storage | Falls back to memory for the visit, with one console warning | Game runs normally with storage blocked (both browsers) |
+| Diagnostics noise | `[perf]` / `[turn]` / `[shot]` / `[slow]` only with `?debug=1`; `[error]` always | Default console has no game logs |
+
+### CDN vs self-hosted runtime
+
+Measured in Chromium, throttled to 20 Mbit/s with 40 ms latency:
+
+| Runtime source | First visit | Repeat visit | Notes |
+|---|---|---|---|
+| pygbag CDN (`pygame-web.github.io`, gzip) | **8.8–9.9 s, 11.7 MB** | **1.8–1.9 s, 0 MB** (cache revalidation) | CDN cache lifetime is only 10 min (`max-age=600`), but revalidation transfers almost nothing |
+| Self-hosted, gzip | **Does not load** | — | Would transfer 9.4 MB |
+| Self-hosted, no compression | **Does not load** | — | Would transfer 21.5 MB |
+
+Self-hosting fails because pygbag 0.9.3 has the package-index URL (`https://pygame-web.github.io/cdn/index-0.9.3-cp312.json`) built into its compressed runtime. It only uses a local index in its own developer-server mode. Rewriting every text reference and patching `cpythonrc.py` was not enough. A working self-host would mean maintaining a patched pygbag runtime, which is fragile and not worth it: even when it works, it saves about 2 MB over gzip, and itch.io's compression of `.wasm` uploads is unverified.
+
+**Recommendation:** use the pygbag CDN for 1.0, pinned to 0.9.3 (versioned paths). The desktop builds are the fallback if the CDN is unavailable. Revisit when pygbag documents official self-hosting.
+
+### Still open for the browser
+
+- **Safari/WebKit untested** (Playwright WebKit can't open pages in this environment). It needs a manual run in real Safari.
+- **Audio is held until the first click** (Firefox: "AudioContext was prevented from starting automatically"). Sound can't be verified by ear headless.
+- **Harmless console warnings from pygbag's page:** `browserfs.min.js` blocked/404, quirks mode, WebGL ReadPixels stall.
+- **The first menu window still has one ~60 ms frame** during start-up (fonts loading). Not visible behind pygbag's loading screen in practice.
