@@ -55,7 +55,7 @@ class ArenaView:
     # --- grid ---------------------------------------------------------------------
     def _build_grid(self) -> pygame.Surface:
         w, h = self.rect.size
-        surf = draw.vertical_gradient((w, h), theme.ARENA_BG_TOP, theme.ARENA_BG_BOTTOM)
+        surf = draw.vertical_gradient((w, h), theme.ARENA_BG_TOP, theme.ARENA_BG_BOTTOM).copy()  # drawn on
 
         def lines(step, color):
             k0 = math.ceil(self.xmin / step)
