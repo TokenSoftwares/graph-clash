@@ -67,8 +67,8 @@ Legend: **PASS** verified here · **FAIL** verified broken · **NOT TESTED** cou
 | Font licences shipped (OFL) | **PASS** | `assets/fonts/OFL-*.txt` inside the build |
 | Third-party notices (pygame, pygame-ce, SDL, FreeType, Python, pygbag) + LGPL-2.1 text | **PASS** | `assets/licenses/`, inside the build |
 | `CREDITS.md`, `CHANGELOG.md`, version 1.0.0 | **PASS** | Repo root |
-| **Game licence terms** | **OPEN** | `LICENSE.txt` drafted as "© 2026 Token Softwares, all rights reserved (proprietary)". **Please confirm, or choose other terms** |
-| README names "Math Wars (Roblox)" and "Graphwar" as inspiration | **OPEN** | Trademark caution: rephrase or remove before making anything public (the README isn't in the web build) |
+| Game licence terms | **PASS** | Owner approved: proprietary, © 2026 Token Softwares, all rights reserved (`LICENSE.txt`) |
+| README describes the game independently (no third-party game names) | **PASS** | Intro rewritten (owner-approved) |
 
 ## Remaining before public release
 

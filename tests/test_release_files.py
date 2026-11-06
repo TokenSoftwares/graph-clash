@@ -22,6 +22,10 @@ class TestReleaseFiles(unittest.TestCase):
         self.assertIn("Version 2.1, February 1999", lgpl)
         self.assertIn("END OF TERMS AND CONDITIONS", lgpl)
         self.assertIn("Token Softwares", read("assets", "licenses", "GRAPH_CLASH_LICENSE.txt"))
+        mit = read("assets", "licenses", "pygbag_MIT.txt")  # pygbag's page template ships in web.zip
+        self.assertIn("MIT License", mit)
+        self.assertIn("pygame-web", mit)
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "assets", "icon.png")))  # our own favicon
         for font_licence in ("OFL-Inter.txt", "OFL-JetBrainsMono.txt"):
             self.assertIn("SIL Open Font License", read("assets", "fonts", font_licence))
 
@@ -40,6 +44,12 @@ class TestReleaseFiles(unittest.TestCase):
         changelog = read("CHANGELOG.md")
         self.assertIn(f"## {config.VERSION}", changelog)
         self.assertIn("Token Softwares", read("CREDITS.md"))
+
+    def test_no_asset_name_is_rewritten_by_pygbag(self):
+        # pygbag renames "name-pygbag.ext" to "name.ext" (web overrides): shipped names would not match the notices
+        for folder, _, files in os.walk(os.path.join(ROOT, "assets")):
+            for f in files:
+                self.assertNotRegex(f, r"-pygbag\.", os.path.join(folder, f))
 
     def test_web_build_script_ships_assets_but_not_dev_files(self):
         script = read("tools", "build_web.sh")

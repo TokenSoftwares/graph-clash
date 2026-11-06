@@ -35,7 +35,8 @@ for pkg in game gfx ui modes assets; do
   fi
 done
 
-ARGS=(--title "Graph Clash" --app_name graph_clash --width 1280 --height 720 --ume_block 0)
+# --icon: the game's own favicon (otherwise pygbag downloads its default mascot icon)
+ARGS=(--title "Graph Clash" --app_name graph_clash --width 1280 --height 720 --ume_block 0 --icon "$ROOT/assets/icon.png")
 if [ "${1:-}" = "--serve" ]; then
   exec "$PYTHON" -m pygbag "${ARGS[@]}" "$STAGE"
 fi

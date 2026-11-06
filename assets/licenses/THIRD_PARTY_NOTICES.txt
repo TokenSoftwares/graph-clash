@@ -43,7 +43,9 @@ Python 3.12 - https://www.python.org
 
 BROWSER BUILD (runtime loaded from the pygbag CDN, pygame-web.github.io)
 ------------------------------------------------------------------------
-pygbag 0.9.3 - https://github.com/pygame-web/pygbag - MIT License
+pygbag 0.9.3 - https://github.com/pygame-web/pygbag - MIT License (pygbag_MIT.txt)
+  The browser page (index.html) is generated from pygbag's template and is
+  distributed with the game: Copyright (c) 2022 pygame-web.
 pygame-ce 2.5.7 (WebAssembly build) - https://github.com/pygame-community/pygame-ce - LGPL-2.1 (LGPL-2.1.txt)
 CPython 3.12 (WebAssembly build) - PSF-2.0 (see above)
 SDL 2 / FreeType (WebAssembly builds) - zlib license / FreeType License (see above)

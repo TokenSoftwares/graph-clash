@@ -1,8 +1,16 @@
 # Graph Clash — Equation Artillery
 
-An offline, hot-seat artillery game for **2–6 players on one computer**. Your weapon is a mathematical function. Type `y = f(x)` and your projectile flies along the graph. Hit opponents, blast holes in the terrain, and be the last one standing.
+A turn-based mathematical artillery game for **2–6 players sharing one computer**. Your weapon is a function: type `y = f(x)` and your shot flies along its graph, starting from your character. Arc over walls with a parabola, slip through gaps with a sine wave, or dig out an opponent's footing and watch them fall.
 
-It's inspired by math-battle games like Math Wars (Roblox) and Graphwar, but it's a fully independent desktop game: Python + Pygame, no internet, no accounts, no external assets. Every graphic and sound is generated in code.
+- **Local multiplayer:** pass the keyboard between up to six players.
+- **AI opponents:** Easy, Medium and Hard bots that aim like people: they misjudge distances and improve after a miss.
+- **Destructible arenas:** three hand-shaped arena styles with random layouts; soft terrain craters, steel doesn't.
+- **Match formats:** single round, 3 or 5 rounds, or first to 2 wins.
+- **Practice mode and tutorial:** experiment freely with any function.
+
+Plays offline on desktop, or in the browser. No accounts, no external art: every graphic and sound is generated in code.
+
+© 2026 Token Softwares. All rights reserved. Third-party licences: see `assets/licenses/` and `assets/fonts/`.
 
 ---
 
@@ -12,7 +20,7 @@ Requires **Python 3.11+** and **pygame 2.5+**.
 
 ### macOS
 ```bash
-cd ~/Desktop/MathWars
+cd graph-clash
 python3 -m pip install -r requirements.txt
 python3 main.py
 ```
@@ -20,7 +28,7 @@ If `python3` isn't found, install Python from python.org or with `brew install p
 
 ### Windows
 ```bat
-cd %USERPROFILE%\Desktop\MathWars
+cd graph-clash
 py -m pip install -r requirements.txt
 py main.py
 ```
