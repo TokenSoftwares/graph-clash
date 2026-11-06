@@ -58,3 +58,56 @@ class TestThreadlessAudio(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWebStorageFallback(unittest.TestCase):
+    def test_blocked_local_storage_falls_back_to_memory(self):
+        class Blocked:
+            def setItem(self, *a):
+                raise RuntimeError("SecurityError: storage disabled")
+
+            def getItem(self, *a):
+                raise RuntimeError("SecurityError: storage disabled")
+
+        with mock.patch.object(web, "IS_WEB", True), mock.patch.object(web, "_local_storage", return_value=Blocked()), \
+                mock.patch.object(web, "_console") as console, mock.patch.object(web, "_memory_store", {}), \
+                mock.patch.object(web, "storage_failed", False):
+            self.assertFalse(web.storage_set("settings", '{"show_fps": true}'))
+            self.assertEqual(web.storage_get("settings"), '{"show_fps": true}')  # kept for this visit
+            web.storage_set("settings", "{}")
+            self.assertEqual(console.call_count, 1)  # warned once, not on every save
+            Settings(show_fps=True).save()
+            self.assertTrue(Settings.load().show_fps)
+
+
+class TestWebOnlyInterface(unittest.TestCase):
+    def test_desktop_controls_hidden_in_browser(self):
+        app = get_app()
+        from ui.settings_menu import SettingsPanel
+        from ui.main_menu import MainMenu
+        with mock.patch.object(web, "IS_WEB", True), mock.patch.object(web, "storage_set", return_value=True):
+            panel = SettingsPanel(app, lambda: None)
+            self.assertIsNone(panel.fullscreen_toggle)
+            self.assertFalse(any("Fullscreen" in getattr(w, "label", "") for w in panel.widgets))
+            menu = MainMenu(app)
+            self.assertNotIn("QUIT", [b.text for b in menu.buttons])
+        panel = SettingsPanel(app, lambda: None)
+        self.assertIsNotNone(panel.fullscreen_toggle)
+        self.assertIn("QUIT", [b.text for b in MainMenu(app).buttons])
+
+    def test_settings_saved_on_every_change_in_browser(self):
+        import pygame
+        app = get_app()
+        from ui.settings_menu import SettingsPanel
+        with mock.patch.object(web, "IS_WEB", True), mock.patch.object(app.settings, "save") as save:
+            panel = SettingsPanel(app, lambda: None)
+            toggle = next(w for w in panel.widgets if getattr(w, "label", "") == "Show FPS")
+            panel.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=(toggle.rect.right - 10, toggle.rect.centery), button=1))
+            self.assertEqual(save.call_count, 1)
+
+    def test_debug_logs_off_unless_requested(self):
+        with mock.patch.object(web, "IS_WEB", True), mock.patch.object(web, "DEBUG", False), \
+                mock.patch.object(web, "_console") as console:
+            web.log("[turn] x")
+            web.error("[error] y")
+            self.assertEqual([c.args[0] for c in console.call_args_list], ["[error] y"])

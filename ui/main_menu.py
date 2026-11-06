@@ -94,5 +94,7 @@ class MainMenu(Scene):
             if kb > 0:
                 b.draw(surf)
             b.rect = base
-        draw.draw_text(surf, f"v{config.VERSION}  ·  offline  ·  F11 fullscreen  ·  arrows + Enter to navigate",
+        footer = ("click the game once so it receives your keyboard  ·  arrows + Enter to navigate" if web.IS_WEB
+                  else "offline  ·  F11 fullscreen  ·  arrows + Enter to navigate")
+        draw.draw_text(surf, f"v{config.VERSION}  ·  {footer}",
                        (640, config.SCREEN_H - 18), 12, theme.TEXT_FAINT, "center")

@@ -47,7 +47,7 @@ class Audio:
             web.log(f"[audio] mixer={init} effects built in {time.perf_counter() - t0:.2f}s")
         except Exception as exc:
             self.ok = False
-            web.log(f"[audio] disabled: {exc!r}")
+            web.error(f"[audio] disabled: {exc!r}")
             return
         self._music_steps = None
         try:

@@ -152,7 +152,7 @@ class App:
                 self._held_keys.clear()  # key-ups are not delivered while unfocused
             if self._is_key_repeat(event):
                 continue
-            if event.type == pygame.KEYDOWN and (
+            if not web.IS_WEB and event.type == pygame.KEYDOWN and (
                 event.key == pygame.K_F11
                 or (event.key == pygame.K_RETURN and event.mod & pygame.KMOD_ALT)
                 or (event.key == pygame.K_f and event.mod & pygame.KMOD_META and event.mod & pygame.KMOD_CTRL)
@@ -208,7 +208,7 @@ class App:
         except Exception:
             text = traceback.format_exc()
             sys.stderr.write(text)
-            web.log("[error] " + text)
+            web.error("[error] " + text)
             try:
                 os.makedirs(os.path.dirname(CRASH_LOG), exist_ok=True)
                 with open(CRASH_LOG, "a", encoding="utf-8") as fh:
