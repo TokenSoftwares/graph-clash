@@ -11,7 +11,7 @@ PANEL_LIGHT = (28, 34, 66)
 BORDER = (58, 68, 128)
 TEXT = (226, 232, 255)
 TEXT_DIM = (140, 150, 192)
-TEXT_FAINT = (88, 96, 138)
+TEXT_FAINT = (126, 136, 180)  # >= 4.5:1 on every panel (WCAG AA, docs/UX_AUDIT.md P1)
 
 BLUE = (64, 196, 255)
 PURPLE = (170, 104, 255)
