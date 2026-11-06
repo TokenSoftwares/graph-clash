@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pygame
 
+from game import web
 from game.math_engine import trace
 from game.math_parser import parse_equation
 from gfx import draw, theme
@@ -37,7 +38,7 @@ PAGES = [
         "Up / Down  -  recall earlier equations from this match",
         "Esc  -  pause menu (resume, restart round, settings, quit)",
         "HISTORY button  -  see every shot this match; click one to reuse it",
-        "?  -  quick reference of functions;  F11  -  fullscreen",
+        "?  -  quick reference of functions" + ("" if web.IS_WEB else ";  F11  -  fullscreen"),
     ]),
     ("Matches", [
         "Last player standing wins the round. If the turn limit runs out (15 turns each), most HP wins it.",

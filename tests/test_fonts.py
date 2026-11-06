@@ -46,7 +46,7 @@ class TestBundledFonts(unittest.TestCase):
         self.assertIn("∫", chars)
         for (bold, mono) in theme.FONT_FILES:
             f = theme.font(20, bold, mono)
-            missing = [c for c, m in zip(chars, f.metrics(chars)) if m is None]
+            missing = [c for c in chars if theme.drawable(c, f) != c]  # works on pygame and pygame-ce
             self.assertEqual(missing, [], f"bold={bold} mono={mono}")
 
     def test_undrawable_characters_become_question_marks(self):

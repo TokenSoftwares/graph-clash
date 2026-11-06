@@ -72,6 +72,29 @@ def font(size: int, bold: bool = False, mono: bool = False) -> pygame.font.Font:
     return f
 
 
+_MISSING_PROBE = "\U000F0000"  # private-use codepoint no bundled font defines: renders as the .notdef box
+_glyph_cache: dict = {}
+
+
+def _has_glyph(f: pygame.font.Font, ch: str, metric) -> bool:
+    if metric is None:  # pygame reports missing glyphs as None ...
+        return False
+    key = (id(f), ch)
+    known = _glyph_cache.get(key)
+    if known is None:
+        # ... pygame-ce (used by the browser build) reports the .notdef box's metrics instead,
+        # so compare the rendering with the font's .notdef glyph.
+        try:
+            probe = f.render(_MISSING_PROBE, False, (255, 255, 255))
+            img = f.render(ch, False, (255, 255, 255))
+            known = not (img.get_size() == probe.get_size()
+                         and pygame.image.tobytes(img, "RGB") == pygame.image.tobytes(probe, "RGB"))
+        except (pygame.error, ValueError):
+            known = True
+        _glyph_cache[key] = known
+    return known
+
+
 def drawable(text: str, f: pygame.font.Font) -> str:
     """Replace characters the font has no glyph for (e.g. emoji in a name) with '?' instead of tofu boxes."""
     if text.isascii():
@@ -80,7 +103,8 @@ def drawable(text: str, f: pygame.font.Font) -> str:
         metrics = f.metrics(text)
     except pygame.error:
         return text
-    return "".join(ch if m is not None or ch in " \t" else "?" for ch, m in zip(text, metrics))
+    return "".join(ch if ch in " \t" or ch.isascii() or _has_glyph(f, ch, m) else "?"
+                   for ch, m in zip(text, metrics))
 
 
 def font_warmup_jobs() -> list:

@@ -35,6 +35,8 @@ from array import array
 
 import pygame
 
+from . import web
+
 IS_WEB = sys.platform == "emscripten"
 MIXER_FREQ = 48000          # most Mac/Windows outputs run at 48 kHz -> no resampling
 DESKTOP_BUFFER = 1024       # 21 ms at 48 kHz: SDL's own audio thread, independent of frame times
@@ -118,8 +120,9 @@ class Audio:
             self.music_channel = pygame.mixer.Channel(0)
             self._build_effects()
             self.ok = True
-        except Exception:
+        except Exception as exc:
             self.ok = False
+            web.error(f"[audio] disabled: {exc!r}")  # browser console only; no-op on desktop
             return
         try:
             threading.Thread(target=self._music_thread, daemon=True).start()

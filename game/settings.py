@@ -6,6 +6,8 @@ import json
 import os
 from dataclasses import asdict, dataclass, fields
 
+from . import web
+
 SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".graph_clash", "settings.json")
 QUALITY_LEVELS = ("Low", "Medium", "High")
 PREVIEW_MODES = ("Full", "Partial", "Off")  # mirrors config.PREVIEW_MODES
@@ -28,8 +30,12 @@ class Settings:
     def load(cls, path: str = SETTINGS_PATH) -> "Settings":
         s = cls()
         try:
-            with open(path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
+            if web.IS_WEB and path == SETTINGS_PATH:
+                raw = web.storage_get("settings")
+                data = json.loads(raw) if raw else {}
+            else:
+                with open(path, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
         except (OSError, ValueError):
             return s
         if not isinstance(data, dict):
@@ -50,6 +56,9 @@ class Settings:
         return s
 
     def save(self, path: str = SETTINGS_PATH) -> None:
+        if web.IS_WEB and path == SETTINGS_PATH:
+            web.storage_set("settings", json.dumps(asdict(self)))
+            return
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as fh:

@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 import os
 import sys
+import time
 import traceback
 
 import pygame
 
-from . import config
+from . import config, web
 from .audio import Audio, mixer_config
 from .settings import Settings
 
@@ -122,7 +123,28 @@ class App:
         self._held_keys.add(event.key)
         return False
 
+    async def run_async(self) -> None:
+        """Browser main loop: identical frames, but yields to the browser every frame."""
+        import asyncio
+        if self.scene is None:
+            self.go_to_menu()
+        frames, worst, window_start = 0, 0.0, self.time
+        while self.running:
+            dt = min(self.clock.tick(config.FPS) / 1000.0, 0.05)
+            self.time += dt
+            t0 = time.perf_counter()
+            self._frame(dt)  # also advances audio (Audio.pump) exactly once per frame
+            worst = max(worst, time.perf_counter() - t0)
+            frames += 1
+            if self.time - window_start >= 5.0:
+                web.log(f"[perf] scene={type(self.scene).__name__} fps={frames / (self.time - window_start):.1f} "
+                        f"worst_frame_ms={worst * 1000:.0f}")
+                frames, worst, window_start = 0, 0.0, self.time
+            await asyncio.sleep(0)
+        self.settings.save()
+
     def _frame(self, dt: float) -> None:
+        t0 = time.perf_counter()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
@@ -131,7 +153,7 @@ class App:
                 self._held_keys.clear()  # key-ups are not delivered while unfocused
             if self._is_key_repeat(event):
                 continue
-            if event.type == pygame.KEYDOWN and (
+            if not web.IS_WEB and event.type == pygame.KEYDOWN and (
                 event.key == pygame.K_F11
                 or (event.key == pygame.K_RETURN and event.mod & pygame.KMOD_ALT)
                 or (event.key == pygame.K_f and event.mod & pygame.KMOD_META and event.mod & pygame.KMOD_CTRL)
@@ -141,6 +163,7 @@ class App:
             if self._fade_dir == 0:
                 self._guard(self.scene.handle_event, event)
 
+        t1 = time.perf_counter()
         self._guard(self.scene.update, dt)
         if self._fade_dir:
             self._fade += self._fade_dir * dt / self.FADE_TIME
@@ -154,6 +177,7 @@ class App:
                 self._fade = 0.0
                 self._fade_dir = 0
 
+        t2 = time.perf_counter()
         self._guard(self.scene.draw, self.screen)
         if self._fade > 0:
             shade = pygame.Surface(self.screen.get_size())
@@ -163,8 +187,13 @@ class App:
         self._draw_overlay(dt)
         pygame.display.flip()
         self.audio.pump()  # starts the music once synthesised; only the main thread touches the mixer
+        t3 = time.perf_counter()
         from gfx import draw
         draw.run_warmup(0.003)  # fill font/title caches in idle slices so later screens don't hitch
+        t4 = time.perf_counter()
+        if web.DEBUG and t4 - t0 > 0.08:
+            web.log(f"[slow] {(t4 - t0) * 1000:.0f} ms scene={type(self.scene).__name__} events={(t1 - t0) * 1000:.0f} "
+                    f"update={(t2 - t1) * 1000:.0f} draw={(t3 - t2) * 1000:.0f} warmup={(t4 - t3) * 1000:.0f}")
 
     def _draw_overlay(self, dt: float) -> None:
         from gfx import draw, theme
@@ -188,6 +217,7 @@ class App:
         except Exception:
             text = traceback.format_exc()
             sys.stderr.write(text)
+            web.error("[error] " + text)
             try:
                 os.makedirs(os.path.dirname(CRASH_LOG), exist_ok=True)
                 with open(CRASH_LOG, "a", encoding="utf-8") as fh:
