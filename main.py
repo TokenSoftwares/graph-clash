@@ -3,6 +3,7 @@
 Run:  python3 main.py
 """
 
+import asyncio
 import os
 import sys
 import warnings
@@ -22,5 +23,14 @@ def main() -> None:
     App().run()
 
 
-if __name__ == "__main__":
+async def web_main() -> None:
+    """Entry point for the browser build (pygbag): the loop must yield to the page every frame."""
+    from game.engine import App
+
+    await App().run_async()
+
+
+if sys.platform == "emscripten":
+    asyncio.run(web_main())
+elif __name__ == "__main__":
     main()

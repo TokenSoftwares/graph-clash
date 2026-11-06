@@ -10,9 +10,12 @@ from __future__ import annotations
 import math
 import random
 import threading
+import time
 from array import array
 
 import pygame
+
+from . import web
 
 _TABLE_SIZE = 4096
 _SINE = [math.sin(math.tau * i / _TABLE_SIZE) for i in range(_TABLE_SIZE)]
@@ -38,12 +41,34 @@ class Audio:
             pygame.mixer.set_num_channels(16)
             pygame.mixer.set_reserved(1)
             self.music_channel = pygame.mixer.Channel(0)
+            t0 = time.perf_counter()
             self._build_effects()
             self.ok = True
-        except Exception:
+            web.log(f"[audio] mixer={init} effects built in {time.perf_counter() - t0:.2f}s")
+        except Exception as exc:
             self.ok = False
+            web.log(f"[audio] disabled: {exc!r}")
             return
-        threading.Thread(target=self._build_music, daemon=True).start()
+        self._music_steps = None
+        try:
+            threading.Thread(target=self._build_music, daemon=True).start()
+        except RuntimeError:
+            # No threads (browser/WebAssembly): build the loop a slice at a time from pump().
+            self._music_steps = self._music_generator()
+
+    def pump(self, budget: float = 0.004) -> None:
+        """Advance incremental music synthesis (browser builds only)."""
+        if self._music_steps is None:
+            return
+        deadline = time.perf_counter() + budget
+        try:
+            while time.perf_counter() < deadline:
+                next(self._music_steps)
+        except StopIteration:
+            self._music_steps = None
+        except Exception:
+            self._music_steps = None
+            self.music = None
 
     # --- synthesis ----------------------------------------------------------------
     def _to_sound(self, samples: list):
@@ -127,8 +152,15 @@ class Audio:
             self.sounds[name] = self._to_sound(self._synth(dur, fn))
 
     def _build_music(self) -> None:
-        """Calm 16-second synth loop (Am - F - C - G) built with a wavetable."""
         try:
+            for _ in self._music_generator():
+                pass
+        except Exception:
+            self.music = None
+
+    def _music_generator(self):
+        """Calm 16-second synth loop (Am - F - C - G) built with a wavetable; yields between slices."""
+        if True:
             sr = self.freq
             bar = 4.0
             chords = [(220.0, 261.63, 329.63), (174.61, 220.0, 261.63), (130.81, 196.0, 261.63), (196.0, 246.94, 293.66)]
@@ -159,11 +191,12 @@ class Audio:
                     local = (i % step) / sr
                     pluck = table[int(ap)] * math.exp(-local * 9) * 0.5
                     out[start + i] = (v * 0.07 * env + table[int(bp)] * 0.12 * env + pluck * 0.18)
+                    if i % 2048 == 0:
+                        yield
             self.music = self._to_sound(out)
             self.update_volumes()
             self.music_channel.play(self.music, loops=-1)
-        except Exception:
-            self.music = None
+            web.log("[audio] music loop ready and playing")
 
     # --- playback -----------------------------------------------------------------
     def play(self, name: str) -> None:

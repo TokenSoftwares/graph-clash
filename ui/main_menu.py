@@ -6,7 +6,7 @@ import math
 
 import pygame
 
-from game import config
+from game import config, web
 from gfx import draw, theme
 from gfx.background import AnimatedBackground
 
@@ -26,6 +26,8 @@ class MainMenu(Scene):
             ("SETTINGS", self._settings, "accent"),
             ("QUIT", self._quit, "danger"),
         ]
+        if web.IS_WEB:
+            items.pop()  # a browser tab can't be quit from inside the page
         self.buttons = [Button((640 - 170, 330 + i * 68, 340, 56), text, fn, style, 22)
                         for i, (text, fn, style) in enumerate(items)]
         self.selected = -1

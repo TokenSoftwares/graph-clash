@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 import os
 import sys
+import time
 import traceback
 
 import pygame
 
-from . import config
+from . import config, web
 from .audio import Audio
 from .settings import Settings
 
@@ -118,6 +119,27 @@ class App:
         self._held_keys.add(event.key)
         return False
 
+    async def run_async(self) -> None:
+        """Browser main loop: identical frames, but yields to the browser every frame."""
+        import asyncio
+        if self.scene is None:
+            self.go_to_menu()
+        frames, worst, window_start = 0, 0.0, self.time
+        while self.running:
+            dt = min(self.clock.tick(config.FPS) / 1000.0, 0.05)
+            self.time += dt
+            t0 = time.perf_counter()
+            self._frame(dt)
+            self.audio.pump()
+            worst = max(worst, time.perf_counter() - t0)
+            frames += 1
+            if self.time - window_start >= 5.0:
+                web.log(f"[perf] scene={type(self.scene).__name__} fps={frames / (self.time - window_start):.1f} "
+                        f"worst_frame_ms={worst * 1000:.0f}")
+                frames, worst, window_start = 0, 0.0, self.time
+            await asyncio.sleep(0)
+        self.settings.save()
+
     def _frame(self, dt: float) -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -181,6 +203,7 @@ class App:
         except Exception:
             text = traceback.format_exc()
             sys.stderr.write(text)
+            web.log("[error] " + text)
             try:
                 os.makedirs(os.path.dirname(CRASH_LOG), exist_ok=True)
                 with open(CRASH_LOG, "a", encoding="utf-8") as fh:

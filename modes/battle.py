@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import pygame
 
-from game import config
+from game import config, web
 from game.arena import FIXED_SEEDS, MAP_KEYS, build_arena, choose_spawns
 from game.bot import BotPlanner
 from game.camera import Camera
@@ -167,6 +167,7 @@ class BattleScene(Scene):
         self.bar.set_direction(p.facing)
         self.history.can_pick = not p.is_bot
         self.app.audio.play("turn")
+        web.log(f"[turn] {p.name} {'bot' if p.is_bot else 'human'} round={self.match.round_number}")
         if p.is_bot:
             self.state = BOT_THINKING
             self.bar.set_enabled(False)
@@ -315,6 +316,7 @@ class BattleScene(Scene):
                           END_LIMIT: "fizzled"}.get(traj.end_reason, "miss")
         self.state = RESOLVING
         self.resolve_t = 0.0
+        web.log(f"[shot] {shooter.name} y={rec.equation} -> {rec.result}")
 
     def _on_eliminated(self, p, fell: bool = False) -> None:
         y = max(p.y, config.WORLD_BOUNDS[1] + 1.0)
