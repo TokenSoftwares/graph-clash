@@ -15,7 +15,8 @@ from game.bot import BotPlanner
 from game.camera import Camera
 from game.collision import compute_impact, simulate_shot
 from game.effects import EffectsManager
-from game.math_engine import END_LIMIT, END_OUT, END_PLAYER, END_TERRAIN, END_UNDEFINED, DomainError, initial_angle
+from game.math_engine import (END_LIMIT, END_OUT, END_PLAYER, END_TERRAIN, END_UNDEFINED, STEEP_START_HINT,
+                              DomainError, initial_angle, instant_fizzle)
 from game.math_parser import try_parse
 from game.player import Player
 from game.projectile import ProjectileAnimation
@@ -68,6 +69,7 @@ class BattleScene(Scene):
         super().__init__(app)
         self.config = match_config
         self.settings = app.settings
+        self.config.preview = self.settings.preview_mode  # the setting is the single source of truth
         self.rng = random.Random(match_config.seed)
         self.players = [Player(i, pc.name, pc.color, is_bot=pc.is_bot)
                         for i, pc in enumerate(match_config.participants)]
@@ -114,6 +116,7 @@ class BattleScene(Scene):
             p.reset_for_round(x, y)
             p.facing = 1 if x < 0 else -1
         self.turns = TurnManager(self.players, self.rng)
+        self.bot_memory = {}  # per-bot aiming memory; positions change every round
         self.effects.clear()
         self.projectile = None
         self.preview = None
@@ -170,7 +173,7 @@ class BattleScene(Scene):
             self.bar.set_valid(False)
             self.bar.set_message(f"{p.name} is thinking...", INFO)
             self.planner = BotPlanner(p, self.players, self.terrain, config.WORLD_BOUNDS,
-                                      self.config.ai_difficulty, self.rng)
+                                      self.config.ai_difficulty, self.rng, memory=self.bot_memory.setdefault(p.id, {}))
             self.bot_wait = self.rng.uniform(0.9, 1.6) + delay
         else:
             self.state = AIMING
@@ -238,7 +241,9 @@ class BattleScene(Scene):
         p.facing = self.bar.direction
         p.aim_angle = initial_angle(traj)
         self.bar.set_valid(True)
-        if traj.start_t > 0:
+        if instant_fizzle(traj):
+            self.bar.set_message(STEEP_START_HINT, WARN)
+        elif traj.start_t > 0:
             self.bar.set_message(f"f(0) is undefined - the curve starts at x = {traj.start_t:g}", WARN)
         elif traj.end_reason == END_UNDEFINED:
             self.bar.set_message("Valid - but the curve becomes undefined mid-flight", WARN)
@@ -332,6 +337,7 @@ class BattleScene(Scene):
 
     def _close_settings(self) -> None:
         self.settings_panel = None
+        self.config.preview = self.settings.preview_mode  # applies immediately to this match
 
     def _quit_to_menu(self) -> None:
         self.app.go_to_menu()
@@ -393,8 +399,8 @@ class BattleScene(Scene):
             self.pause_menu.update(dt)
             return
         if self.help.visible:
+            # Help is a reference card, not a pause: the match (and turn clock) keeps running.
             self.help.update(dt)
-            return
         self.t += dt
         self.round_banner_age += dt
         self.turn_banner_age += dt
@@ -413,7 +419,7 @@ class BattleScene(Scene):
 
         state = self.state
         if state == AIMING:
-            if self.config.turn_timer and self.turn_banner_age > 0:
+            if self.clock_running:
                 before = math.ceil(self.timer_left)
                 self.timer_left -= dt
                 if math.ceil(self.timer_left) != before and 0 < self.timer_left <= 5:
@@ -512,13 +518,37 @@ class BattleScene(Scene):
         self.history.draw(surf)
         if self.help.visible:
             self.help.draw(surf)
+            self._draw_help_clock(surf)
         if self.round_overlay is not None:
             self.round_overlay.draw(surf)
+        paused = self.pause_menu.visible or self.settings_panel is not None
+        if paused and self.config.turn_timer:
+            self._draw_pause_cover(surf)
         if self.pause_menu.visible:
             self.pause_menu.draw(surf)
         if self.settings_panel:
             draw.dim_screen(surf, 120)
             self.settings_panel.draw(surf)
+
+    @property
+    def clock_running(self) -> bool:
+        """The turn clock runs while a human is aiming, unless the game is paused."""
+        return (bool(self.config.turn_timer) and self.state == AIMING and self.turn_banner_age > 0
+                and not self.pause_menu.visible and self.settings_panel is None)
+
+    def _draw_help_clock(self, surf) -> None:
+        if not self.clock_running:
+            return
+        secs = max(0, math.ceil(self.timer_left))
+        color = theme.RED if secs <= 5 else theme.YELLOW
+        draw.draw_text(surf, f"{self.current.name}: {secs}s left - the clock keeps running while help is open",
+                       (config.SCREEN_W // 2, self.help.rect.top - 14), 16, color, "center", bold=True, shadow=True)
+
+    def _draw_pause_cover(self, surf) -> None:
+        """Timed matches hide the arena while paused, so pausing can't be used to plan a shot."""
+        surf.fill(theme.BG_TOP)
+        draw.draw_text(surf, "Arena hidden while paused (timed match)", (config.SCREEN_W // 2, config.SCREEN_H - 60),
+                       15, theme.TEXT_FAINT, "center")
 
     def _draw_local_axes(self, surf, off) -> None:
         p = self.current

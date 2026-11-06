@@ -99,22 +99,99 @@ _TOKEN_RE = re.compile(
 _PREFIX_RE = re.compile(r"^\s*(?:y|f\s*\(\s*x\s*\))\s*=")
 
 
+_CHAR_HINTS = {
+    "=": "Only one '=' is allowed - write  y = ...",
+    "<": "Comparisons (< >) aren't allowed - just write the curve, e.g.  y = 0.5*x",
+    ">": "Comparisons (< >) aren't allowed - just write the curve, e.g.  y = 0.5*x",
+    "[": "Use round brackets ( ) instead of [ ]",
+    "]": "Use round brackets ( ) instead of [ ]",
+    "{": "Use round brackets ( ) instead of { }",
+    "}": "Use round brackets ( ) instead of { }",
+    "%": "'%' isn't supported - use / for division",
+    "!": "Factorials (!) aren't supported",
+    "|": "Use abs(...) instead of |...|",
+}
+_FUNCS_LONGEST_FIRST = sorted(FUNCTIONS, key=len, reverse=True)
+_ATOMS_LONGEST_FIRST = sorted([VARIABLE, *CONSTANTS], key=len, reverse=True)
+
+
+def _split_atoms(name: str) -> list | None:
+    """'xpi' -> ['x', 'pi'];  None if the name isn't made only of x / constants."""
+    out, i = [], 0
+    while i < len(name):
+        for atom in _ATOMS_LONGEST_FIRST:
+            if name.startswith(atom, i):
+                out.append(atom)
+                i += len(atom)
+                break
+        else:
+            return None
+    return out
+
+
+def suggest_for_name(name: str) -> str:
+    """A friendly error for an unknown word, with a likely fix when there is one."""
+    for fn in _FUNCS_LONGEST_FIRST:
+        if name.startswith(fn) and len(name) > len(fn):
+            rest = name[len(fn):]
+            return f"Functions need brackets - did you mean  {fn}({rest}) ?"
+    atoms = _split_atoms(name.rstrip("0123456789"))
+    digits = name[len(name.rstrip("0123456789")):]
+    if atoms and digits:
+        base = "*".join(atoms)
+        return f"'{name}' isn't valid - did you mean  {base}^{digits}  or  {digits}*{base} ?"
+    if atoms and len(atoms) > 1:
+        return f"Use * between terms - did you mean  {'*'.join(atoms)} ?"
+    if len(name) == 1:
+        return f"Only x can be used as the variable (found '{name}')"
+    return f"Unknown name '{name}' - functions are listed under ? help"
+
+
 def tokenize(text: str) -> list[tuple[str, str]]:
     tokens: list[tuple[str, str]] = []
     pos = 0
+    prev_end = -1
     while pos < len(text):
         m = _TOKEN_RE.match(text, pos)
         if not m:
-            raise ParseError(f"Unexpected character '{text[pos]}'")
-        pos = m.end()
+            ch = text[pos]
+            raise ParseError(_CHAR_HINTS.get(ch, f"Unexpected character '{ch}'"))
+        start, pos = m.start(), m.end()
         kind = m.lastgroup
         if kind == "ws":
             continue
         value = m.group()
         if kind == "name" and value not in FUNCTIONS and value not in CONSTANTS and value != VARIABLE:
-            raise ParseError(f"Unknown name '{value}' - use x as the variable")
+            raise ParseError(suggest_for_name(value))
+        if kind == "num" and tokens and tokens[-1][0] == "num" and prev_end == start:
+            raise ParseError(f"'{tokens[-1][1]}{value}' is not a valid number")
         tokens.append((kind, value))
+        prev_end = pos
     return tokens
+
+
+def _check_structure(tokens: list) -> None:
+    """Catch common mistakes early so the player gets a specific message."""
+    depth = 0
+    for i, (kind, value) in enumerate(tokens):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+        if kind == "name" and value in FUNCTIONS and (nxt is None or nxt[1] != "("):
+            raise ParseError(f"{value} needs brackets, e.g.  {value}(x)")
+        if value == "(":
+            depth += 1
+            if nxt is not None and nxt[1] == ")":
+                raise ParseError("Empty brackets ( ) - put something inside")
+        elif value == ")":
+            depth -= 1
+            if depth < 0:
+                raise ParseError("There's a ')' without a matching '('")
+    if depth > 0:
+        raise ParseError(f"Missing {depth} closing bracket{'s' if depth > 1 else ''} ')'")
+    first, last = tokens[0][1], tokens[-1][1]
+    if first in ("*", "/", "^", "**", ",", ")"):
+        raise ParseError(f"The equation can't start with '{first}'")
+    if last in ("+", "-", "*", "/", "^", "**", ",", "("):
+        raise ParseError(f"The equation can't end with '{last}' - something is missing")
 
 
 def normalize(text: str) -> str:
@@ -134,9 +211,11 @@ def normalize(text: str) -> str:
     if len(s) > config.MAX_EQUATION_LENGTH:
         raise ParseError("Equation is too long")
 
+    tokens = tokenize(s)
+    _check_structure(tokens)
     out: list[str] = []
     prev: tuple[str, str] | None = None
-    for kind, value in tokenize(s):
+    for kind, value in tokens:
         if prev is not None:
             pk, pv = prev
             left_ok = pk == "num" or (pk == "name" and pv not in FUNCTIONS) or pv == ")"

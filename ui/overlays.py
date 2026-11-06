@@ -62,7 +62,8 @@ HELP_SECTIONS = [
         "Your curve always starts at YOU:  the game draws  y = f(x) - f(0).",
         "x is the distance travelled in your firing direction (Tab flips it).",
         "1 unit = 1 grid square. Positive y is up.",
-        "If f(0) is undefined (log x, 1/x) the curve starts at a tiny x > 0.",
+        "If f(0) is undefined (log x, sqrt-like) the curve starts at a tiny x > 0.",
+        "Curves that blow up at 0, like 1/x, fizzle at once - shift them: 1/(x + 1).",
     ]),
     ("Operators", ["+  -  *  /     ^ or ** for powers     ( )     2x means 2*x"]),
     ("Functions", [

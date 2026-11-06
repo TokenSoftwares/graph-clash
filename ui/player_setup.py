@@ -36,8 +36,8 @@ class PlayerSetupScene(Scene):
         super().__init__(app)
         self.bg = AnimatedBackground(quality=app.settings.graphics_quality)
         cfg = copy.deepcopy(base_config or app.last_config or MatchConfig.default())
-        if base_config is None and app.last_config is None:
-            cfg.preview = "Full" if app.settings.trajectory_preview else "Off"
+        # The preview mode is a persisted setting shared with the Settings screen.
+        cfg.preview = app.settings.preview_mode
         self.cfg = cfg
         self.participants = [ParticipantConfig(p.name, p.color, p.is_bot) for p in cfg.participants]
         self.rows: list = []
@@ -65,7 +65,7 @@ class PlayerSetupScene(Scene):
                    lambda i: setattr(self.cfg, "turn_timer", timers[i]), value_width=220),
             Cycler((x, y + 132, w, 36), "Trajectory preview", config.PREVIEW_MODES,
                    config.PREVIEW_MODES.index(cfg.preview) if cfg.preview in config.PREVIEW_MODES else 0,
-                   lambda i: setattr(self.cfg, "preview", config.PREVIEW_MODES[i]), value_width=220),
+                   self._preview_changed, value_width=220),
             Toggle((x, y + 176, w, 36), "Random obstacle layouts", cfg.randomize, self._randomize_changed),
         ]
         self.add_human = Button((LEFT.x + 24, LEFT.bottom - 64, 210, 46), "+ ADD PLAYER", self._add_human, "primary", 17)
@@ -171,6 +171,11 @@ class PlayerSetupScene(Scene):
         self.cfg.map_key = MAP_OPTIONS[i]
         self._preview_seed = random.randrange(1 << 30)
         self._update_map_preview()
+
+    def _preview_changed(self, i: int) -> None:
+        self.cfg.preview = config.PREVIEW_MODES[i]
+        self.app.settings.preview_mode = self.cfg.preview
+        self.app.settings.save()
 
     def _randomize_changed(self, value: bool) -> None:
         self.cfg.randomize = value

@@ -26,7 +26,8 @@ PAGES = [
         "The curve is anchored at you: the game draws  y = f(x) - f(0),  so every shot starts at your feet.",
         "x is the distance travelled in your firing direction. Press Tab to fire left instead of right.",
         "1 unit = 1 grid square. Positive y is up. Hover over the arena to read coordinates relative to you.",
-        "Functions undefined at 0 (like log(x) or 1/x) start at a tiny x > 0 instead.",
+        "Functions undefined at 0 (like log(x)) start at a tiny x > 0. Ones that blow up there, like 1/x, fizzle -"
+        " shift them instead: 1/(x + 1).",
         "The shot stops when it hits a player, terrain, leaves the arena, or becomes undefined.",
     ]),
     ("Controls", [

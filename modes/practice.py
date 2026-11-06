@@ -10,7 +10,8 @@ from game import config
 from game.camera import Camera
 from game.collision import simulate_shot
 from game.effects import EffectsManager
-from game.math_engine import END_PLAYER, END_TERRAIN, END_UNDEFINED, DomainError, initial_angle
+from game.math_engine import (END_LIMIT, END_OUT, END_PLAYER, END_TERRAIN, END_UNDEFINED, STEEP_START_HINT,
+                              DomainError, initial_angle, instant_fizzle)
 from game.math_parser import try_parse
 from game.player import Player
 from game.projectile import ProjectileAnimation
@@ -152,7 +153,9 @@ class PracticeScene(Scene):
         self.shooter.facing = self.bar.direction
         self.shooter.aim_angle = initial_angle(traj)
         self.bar.set_valid(self.projectile is None)
-        if traj.start_t > 0:
+        if instant_fizzle(traj):
+            self.bar.set_message(STEEP_START_HINT, WARN)
+        elif traj.start_t > 0:
             self.bar.set_message(f"f(0) is undefined - the curve starts at x = {traj.start_t:g}", WARN)
         elif traj.end_reason == END_PLAYER:
             self.bar.set_message("On target! Press Enter to fire.", OK)
@@ -200,7 +203,9 @@ class PracticeScene(Scene):
             if traj.end_reason == END_UNDEFINED:
                 self.effects.fizzle(x, y)
             d = traj.closest_distance(self.target.x, self.target.y)
-            self.result = f"Missed - closest approach {d:.2f} units ({traj.end_reason})."
+            why = {END_OUT: "left the arena", END_UNDEFINED: "curve became undefined",
+                   END_LIMIT: "path too long"}.get(traj.end_reason, "missed")
+            self.result = f"Missed ({why}) - closest approach {d:.2f} units."
         self._refresh()
 
     # ----------------------------------------------------------------- events

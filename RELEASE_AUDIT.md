@@ -39,11 +39,11 @@ Environment: macOS (Darwin 23.5), Python 3.12.6, pygame 2.6.1 / SDL 2.28.4.
 | B1 | **Critical** | Holding Enter (OS key-repeat) carries over between screens. Reproduced: holding Enter on **NEXT ROUND** makes the next player **fire their previous equation** without meaning to. The same mechanism can skip the results screen (Enter = Rematch) and start a match straight from the menu. | **Fixed** |
 | B2 | High | **Restart Round** did not undo the aborted round's stats (shots, hits, damage, KOs) or its shot-history entries, so post-match accuracy was wrong. Reproduced. | **Fixed** |
 | B3 | High | **Practice mode ignored typing** until the player clicked the equation box (the box was never focused on entry). Reproduced. | **Fixed** |
-| B4 | Medium | The **"Trajectory preview (default)"** setting only applies to the first match setup of a session; after that the remembered setup always overrides it. | Open |
-| B5 | Medium | **Pause and Help freeze the turn timer**, so timed matches can be stalled indefinitely. | Open |
-| B6 | Medium | Misleading equation messages: `sinx` → "Unknown name 'sinx'" (should suggest `sin(x)`); `x2` similar; very large constants (`y = 1e10`) report "undefined at x = 0"; `1.2.3` is silently read as `1.2*.3`. | Open |
-| B7 | Medium | The help says `1/x` works ("starts at a tiny x > 0"), but in practice it always fizzles at once (the start is too steep). | Open |
-| B8 | Low | The practice result line shows internal codes, e.g. "(out)". | Open |
+| B4 | Medium | The **"Trajectory preview (default)"** setting only applies to the first match setup of a session; after that the remembered setup always overrides it. | **Fixed** (Step 1) |
+| B5 | Medium | **Pause and Help freeze the turn timer**, so timed matches can be stalled indefinitely. | **Fixed** (Step 1) |
+| B6 | Medium | Misleading equation messages: `sinx` → "Unknown name 'sinx'" (should suggest `sin(x)`); `x2` similar; very large constants (`y = 1e10`) report "undefined at x = 0"; `1.2.3` is silently read as `1.2*.3`. | **Fixed** (Step 1) |
+| B7 | Medium | The help says `1/x` works ("starts at a tiny x > 0"), but in practice it always fizzles at once (the start is too steep). | **Fixed** (Step 1) |
+| B8 | Low | The practice result line shows internal codes, e.g. "(out)". | **Fixed** (Step 1) |
 | B9 | Low | `damage_dealt` counts overkill damage (a 25 hit on a 5 HP player counts as 25). | Open |
 | B10 | Low | The glow-title cache is unbounded; it grows slowly with each distinct name/colour title over a long session. | Open |
 
@@ -93,3 +93,41 @@ Regression tests: `tests/test_release.py` (10 tests). The three B-fix tests **fa
 4. **Phase 5 UX polish**: restart-match option, clearer accuracy wording, better first-time guidance in battle.
 5. **Phase 3 combat juice**: most effects already exist (trails, glow, particles, shake, damage numbers, death animation, confetti). Refine rather than add.
 6. **Phase 7**: final checklist (`RELEASE_CHECKLIST.md`) with PASS / FAIL / NOT TESTED.
+
+---
+
+## Update — Steps 1 & 2 (gameplay fixes, AI balance)
+
+### Step 1 — gameplay fixes
+
+| Item | Change |
+|---|---|
+| B4 preview setting | Settings now stores a **Full / Partial / Off** preview mode and is the single source of truth. Match Setup reads it every time and writes changes back, a rematch follows it, and changing it from the in-game Settings applies to the current match straight away. Old settings files are migrated: `trajectory_preview: false` becomes `Off`. |
+| B5 timer policy | **Help and History are reference panels: the match and the turn clock keep running** while they're open, with a visible "Ns left" notice above Help. **Pause (and Settings opened from it) is a true pause:** the clock stops, and in timed matches the arena is hidden while paused, so pausing can't be used to plan a shot. |
+| B6 error messages | Specific suggestions: `sinx` → "did you mean sin(x)?", `x2` → "x^2 or 2*x?", `xx` → "x*x?", `sin x` → "sin needs brackets", plus messages for unbalanced brackets, leading/trailing operators, `1.2.3`, `|x|`, `[ ]`, `%`, `<`, single-letter variables other than x, empty brackets, and numbers too large to draw. |
+| B7 `1/x` | Help and How to Play now say curves that blow up at 0 fizzle and suggest `1/(x + 1)`. The equation bar warns "Too steep at the start" for any shot that would fizzle at once. |
+| B8 practice text | Practice misses read "left the arena", "curve became undefined" and so on. |
+
+### Step 2 — AI balance
+
+Bots now misjudge enemy positions (more at long range), plan in that believed world, type rounded coefficients, and correct after misses. Easy gained the ability to arc over obstacles. Headline results, 288 benchmark matches against the original code:
+
+| | Before | After |
+|---|---|---|
+| Hard direct-hit accuracy | 72% | **57%** |
+| Hard: rounds won by first shooter (duels) | 88% | **57%** |
+| Easy rounds drawn (Chaos Lab) | 34% | **12%** |
+| Easy / Medium / Hard accuracy | 26 / 51 / 72% | 23 / 46 / 57% |
+
+Full tables, method and trade-offs: [`docs/AI_BALANCE.md`](docs/AI_BALANCE.md). Reproduce with `python3 tools/ai_benchmark.py`.
+
+### Tests
+
+- New `tests/test_timer_settings.py` (12 tests): clock runs during Help; timeout still fires during Help; clock frozen while paused and in Settings; arena hidden only in timed pauses; preview-mode persistence, migration and invalid values; setting applies across matches, to rematches and mid-match; parser suggestions; `1/x` flagged.
+- New `tests/test_ai.py` (10 tests): bot output is valid player input; perception never moves real players; with perfect perception Hard nearly always connects (proving misses come from judgement, not forced errors); rounding; Easy < Medium < Hard first-shot ordering with Hard < 80%; bounded learning that resets when targets move; Easy clears a wall.
+- **Full suite: 72 tests, all passing.**
+
+### New limitations noted
+
+- Very long 6-player matches are possible: "best of N" plus sudden death needs one player with a majority, and with 6 evenly matched players that can take many rounds. This is a format issue, not a bug. Proposed for review: cap sudden death, or decide by total damage.
+- The pause cover only applies to timed matches. Untimed games keep the old dimmed pause, since there's no clock to exploit.

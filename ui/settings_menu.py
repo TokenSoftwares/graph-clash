@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pygame
 
-from game.settings import QUALITY_LEVELS
+from game.settings import PREVIEW_MODES, QUALITY_LEVELS
 from gfx import draw, theme
 from gfx.background import AnimatedBackground
 
@@ -43,7 +43,8 @@ class SettingsPanel:
                    lambda i: setattr(s, "graphics_quality", QUALITY_LEVELS[i]), value_width=220),
             Toggle(rowrect(5), "Screen shake", s.screen_shake, set_attr("screen_shake")),
             Toggle(rowrect(6), "Particle effects", s.particles, set_attr("particles")),
-            Toggle(rowrect(7), "Trajectory preview (default)", s.trajectory_preview, set_attr("trajectory_preview")),
+            Cycler(rowrect(7), "Trajectory preview", PREVIEW_MODES, PREVIEW_MODES.index(s.preview_mode),
+                   lambda i: setattr(s, "preview_mode", PREVIEW_MODES[i]), value_width=220),
             Toggle(rowrect(8), "Damage numbers", s.damage_numbers, set_attr("damage_numbers")),
             Toggle(rowrect(9), "Show FPS", s.show_fps, set_attr("show_fps")),
         ]

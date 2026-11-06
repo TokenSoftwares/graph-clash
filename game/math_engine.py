@@ -82,10 +82,23 @@ def _finite(v: float) -> bool:
 
 
 def find_start(f: Callable[[float], float]) -> float:
+    huge = False
     for t0 in config.START_OFFSETS:
-        if _finite(f(t0)):
+        v = f(t0)
+        if _finite(v):
             return t0
+        huge = huge or v == v  # a real number, just enormous (or infinite)
+    if huge:
+        raise DomainError("The numbers are too large to draw - use smaller values")
     raise DomainError("f(x) is undefined at x = 0 - try shifting it, e.g. log(x + 1)")
+
+
+def instant_fizzle(traj: "Trajectory") -> bool:
+    """True when a shot dies right at the shooter (curve far too steep there, like 1/x)."""
+    return traj.end_reason == END_UNDEFINED and traj.length < 0.5
+
+
+STEEP_START_HINT = "Too steep at the start - the shot fizzles at once (for 1/x try 1/(x + 1), or use smaller numbers)"
 
 
 def trace(

@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass, fields
 
 SETTINGS_PATH = os.path.join(os.path.expanduser("~"), ".graph_clash", "settings.json")
 QUALITY_LEVELS = ("Low", "Medium", "High")
+PREVIEW_MODES = ("Full", "Partial", "Off")  # mirrors config.PREVIEW_MODES
 
 
 @dataclass
@@ -19,7 +20,7 @@ class Settings:
     graphics_quality: str = "High"
     screen_shake: bool = True
     particles: bool = True
-    trajectory_preview: bool = True
+    preview_mode: str = "Full"  # trajectory preview used by every match (Full | Partial | Off)
     damage_numbers: bool = True
     show_fps: bool = False
 
@@ -42,6 +43,10 @@ class Settings:
             setattr(s, name, max(0.0, min(1.0, getattr(s, name))))
         if s.graphics_quality not in QUALITY_LEVELS:
             s.graphics_quality = "High"
+        if "preview_mode" not in data and data.get("trajectory_preview") is False:
+            s.preview_mode = "Off"  # migrate the pre-1.1 on/off setting
+        if s.preview_mode not in PREVIEW_MODES:
+            s.preview_mode = "Full"
         return s
 
     def save(self, path: str = SETTINGS_PATH) -> None:
