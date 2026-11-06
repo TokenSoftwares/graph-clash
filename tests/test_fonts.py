@@ -98,3 +98,31 @@ class TestFontFallback(unittest.TestCase):
         self.assertIsNotNone(f)
         self.assertIsNone(calls[-1])
         theme._fonts.clear()
+
+
+class TestCachedSurfacesStayClean(unittest.TestCase):
+    def test_gradient_cache_not_mutated_by_grids_or_previews(self):
+        app = get_app()
+        top, bottom = theme.ARENA_BG_TOP, theme.ARENA_BG_BOTTOM
+        from gfx.arena_view import ArenaView
+        from game import config
+        ArenaView(pygame.Rect(40, 74, 1200, 538), config.WORLD_BOUNDS)
+        ArenaView(pygame.Rect(20, 72, 920, 470), (-10, -5, 10, 5))
+        from ui.player_setup import PlayerSetupScene
+        app.last_config = None
+        PlayerSetupScene(app)
+        for size in ((1200, 538), (920, 470), (400, 200)):
+            g = draw.vertical_gradient(size, top, bottom)
+            row = {tuple(g.get_at((x, size[1] // 2)))[:3] for x in range(0, size[0], 7)}
+            self.assertEqual(len(row), 1, f"grid lines were drawn onto the cached gradient {size}")
+
+    def test_tutorial_text_is_prerendered_from_main_menu(self):
+        app = get_app()
+        from ui import how_to_play
+        from ui.main_menu import MainMenu
+        draw._warmup.clear()
+        MainMenu(app)
+        draw.run_warmup(budget=5.0)
+        line = how_to_play.PAGES[3][1][0]
+        part = draw.wrap_text(line, how_to_play.BODY_TEXT_SIZE, how_to_play.BODY_TEXT_WIDTH)[0]
+        self.assertIn((part, how_to_play.BODY_TEXT_SIZE, theme.TEXT, False, False), draw._text_cache)

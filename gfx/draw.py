@@ -276,11 +276,21 @@ def dashed_polyline(surf, points, color, width=2, dash=10.0, gap=7.0, phase=0.0)
             pos = (pos + step) % period
 
 
+_gradient_cache: dict = {}
+
+
 def vertical_gradient(size: tuple, top: tuple, bottom: tuple) -> pygame.Surface:
-    w, h = size
-    s = pygame.Surface((w, h))
-    for y in range(h):
-        pygame.draw.line(s, lerp_color(top, bottom, y / max(1, h - 1)), (0, y), (w, y))
+    """Cached; callers blit it and must not draw on it."""
+    key = (tuple(size), tuple(top), tuple(bottom))
+    s = _gradient_cache.get(key)
+    if s is None:
+        w, h = size
+        s = pygame.Surface((w, h))
+        for y in range(h):
+            pygame.draw.line(s, lerp_color(top, bottom, y / max(1, h - 1)), (0, y), (w, y))
+        if len(_gradient_cache) > 16:
+            _gradient_cache.clear()
+        _gradient_cache[key] = s
     return s
 
 
