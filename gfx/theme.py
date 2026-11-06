@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import os
 import sys
 
@@ -50,7 +49,6 @@ def asset_path(*parts: str) -> str:
 
 
 _fonts: dict = {}
-_font_data: dict = {}
 
 # Sizes the UI actually uses; pre-loaded a few per frame at start-up so that no screen has to
 # load a font mid-animation (noticeable in the browser build).
@@ -58,22 +56,14 @@ UI_SIZES = (9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 34, 4
 MONO_SIZES = (11, 12, 13, 14, 15, 16, 18, 20, 24)
 
 
-def _font_bytes(name: str) -> bytes:
-    data = _font_data.get(name)
-    if data is None:
-        with open(asset_path("fonts", name), "rb") as fh:
-            data = fh.read()
-        _font_data[name] = data
-    return data
-
-
 def font(size: int, bold: bool = False, mono: bool = False) -> pygame.font.Font:
     key = (size, bold, mono)
     f = _fonts.get(key)
     if f is None:
+        # Load by path: the browser (pygame-ce/WebAssembly) build can't open fonts from file objects.
         try:
-            f = pygame.font.Font(io.BytesIO(_font_bytes(FONT_FILES[(bold, mono)])), size)
-        except (OSError, pygame.error, FileNotFoundError):
+            f = pygame.font.Font(asset_path("fonts", FONT_FILES[(bold, mono)]), size)
+        except Exception:
             try:
                 f = pygame.font.SysFont(MONO_FONTS if mono else UI_FONTS, size, bold=bold)
             except Exception:
