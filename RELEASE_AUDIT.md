@@ -44,7 +44,7 @@ Environment: macOS (Darwin 23.5), Python 3.12.6, pygame 2.6.1 / SDL 2.28.4.
 | B6 | Medium | Misleading equation messages: `sinx` → "Unknown name 'sinx'" (should suggest `sin(x)`); `x2` similar; very large constants (`y = 1e10`) report "undefined at x = 0"; `1.2.3` is silently read as `1.2*.3`. | **Fixed** (Step 1) |
 | B7 | Medium | The help says `1/x` works ("starts at a tiny x > 0"), but in practice it always fizzles at once (the start is too steep). | **Fixed** (Step 1) |
 | B8 | Low | The practice result line shows internal codes, e.g. "(out)". | **Fixed** (Step 1) |
-| B9 | Low | `damage_dealt` counts overkill damage (a 25 hit on a 5 HP player counts as 25). | Open |
+| B9 | Low | `damage_dealt` counts overkill damage (a 25 hit on a 5 HP player counts as 25). | **Fixed** (match formats) |
 | B10 | Low | The glow-title cache is unbounded; it grows slowly with each distinct name/colour title over a long session. | Open |
 
 ## Gameplay / balance findings (measured bot-vs-bot)
@@ -129,5 +129,26 @@ Full tables, method and trade-offs: [`docs/AI_BALANCE.md`](docs/AI_BALANCE.md). 
 
 ### New limitations noted
 
-- Very long 6-player matches are possible: "best of N" plus sudden death needs one player with a majority, and with 6 evenly matched players that can take many rounds. This is a format issue, not a bug. Proposed for review: cap sudden death, or decide by total damage.
+- ~~Very long 6-player matches are possible~~ — resolved in the next update (bounded match formats).
 - The pause cover only applies to timed matches. Untimed games keep the old dimmed pause, since there's no clock to exploit.
+
+---
+
+## Update — Match formats (Task 1)
+
+"Best of N" with open-ended sudden death has been replaced by **bounded formats**, chosen under **Match format** in Match Setup:
+
+| Format | Rounds | Champion |
+|---|---|---|
+| Single round | 1 | Round winner |
+| 3 Rounds | at most 3 (ends early once nobody can catch up) | Most round wins |
+| 5 Rounds | at most 5 (ends early once nobody can catch up) | Most round wins |
+| First to 2 wins | at most 5 | First to 2 wins, otherwise most round wins |
+
+**Tiebreakers** (all formats): round wins → damage dealt → KOs → direct hits. If every statistic is equal, the results screen shows a **shared victory** rather than inventing a winner. The results screen names the format and, when a tiebreak decided it, which statistic and the values (e.g. "decided by damage dealt (140 vs 120)").
+
+- Damage dealt no longer counts overkill (B9), since it now breaks ties.
+- Rules are shown under the options in Match Setup, and on a new **Matches** page in How to Play. The HUD shows `ROUND n / max`, and the last round gets a "FINAL ROUND" banner.
+- Removed options: Best of 2, 4, 6, 7, 8, 9 and 10, and sudden death. Single round is kept.
+- Measured (108 bot matches, all arenas and difficulties): at most 3 rounds per "3 Rounds" match. The longest 6-player match is 20 simulated minutes, down from 45+ with 6 rounds before. 1 of 108 ended in a complete statistical tie.
+- Tests: `tests/test_match_formats.py` (every format × 2–6 players × mixed human/bot ends within its round cap and renders; overkill excluded; setup cycler and rules), plus rewritten `TestMatchState` in `tests/test_turns.py`. **80 tests, all passing.**

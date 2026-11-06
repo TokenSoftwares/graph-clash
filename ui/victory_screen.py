@@ -21,8 +21,16 @@ class VictoryScene(Scene):
         self.players = players
         self.match = match
         self.config = match_config
-        champ = match.champion()
+        champ = match.champion(players)
         self.winner = next((p for p in players if p.id == champ), None)
+        self.ranking = match.standings(players)
+        reason = match.decided_by(players)
+        if self.winner is None:
+            self.summary = f"{match.format.label}  ·  complete tie on wins, damage, KOs and hits"
+        elif reason:
+            self.summary = f"{match.format.label}  ·  tied on round wins - decided by {reason}"
+        else:
+            self.summary = f"{match.format.label}  ·  most round wins"
         self.bg = AnimatedBackground(quality=app.settings.graphics_quality)
         self.age = 0.0
         self.rng = random.Random()
@@ -79,8 +87,10 @@ class VictoryScene(Scene):
 
         color = self.winner.color if self.winner else theme.TEXT
         k = draw.ease_out_back(self.age / 0.6)
-        draw.draw_text(surf, "MATCH CHAMPION", (640, 60), 20, theme.YELLOW, "center", bold=True)
-        name = self.winner.name.upper() if self.winner else "NO CHAMPION"
+        draw.draw_text(surf, self.summary, (640, 26), 14, theme.TEXT_DIM, "center", bold=True)
+        draw.draw_text(surf, "MATCH CHAMPION" if self.winner else "SHARED VICTORY", (640, 60), 20, theme.YELLOW,
+                       "center", bold=True)
+        name = self.winner.name.upper() if self.winner else "IT'S A TIE"
         title = draw.glow_title(name, 72, (255, 255, 255), color)
         w, h = title.get_size()
         scaled = pygame.transform.smoothscale(title, (max(1, int(w * k)), max(1, int(h * k)))) if k < 0.999 else title
@@ -101,11 +111,10 @@ class VictoryScene(Scene):
 
         table = pygame.Rect(170, 284, 940, 60 + 44 * len(self.players))
         draw.panel(surf, table, theme.PANEL, theme.BORDER, radius=14, alpha=235)
-        cols = [("PLAYER", 30), ("ROUNDS", 330), ("DAMAGE", 450), ("HITS", 570), ("ACCURACY", 680), ("KOs", 820)]
+        cols = [("PLAYER", 30), ("WINS", 330), ("DAMAGE", 450), ("HITS", 570), ("ACCURACY", 680), ("KOs", 820)]
         for label, x in cols:
             draw.draw_text(surf, label, (table.x + x, table.y + 18), 13, theme.TEXT_FAINT, bold=True)
-        ranking = sorted(self.players, key=lambda p: (-self.match.wins.get(p.id, 0), -p.damage_dealt))
-        for i, p in enumerate(ranking):
+        for i, p in enumerate(self.ranking):
             y = table.y + 50 + i * 44
             row = pygame.Rect(table.x + 14, y, table.w - 28, 38)
             if p is self.winner:

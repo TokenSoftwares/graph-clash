@@ -83,31 +83,59 @@ class TestTurnManager(unittest.TestCase):
 
 
 class TestMatchState(unittest.TestCase):
-    def test_best_of_three(self):
-        m = MatchState(3, [0, 1])
+    """Bounded match formats (replaces the old best-of-N with sudden death)."""
+
+    def test_three_rounds_ends_early_once_decided(self):
+        m = MatchState("rounds3", [0, 1])
         m.start_round(); m.record_round(0)
         self.assertFalse(m.is_over())
         m.start_round(); m.record_round(0)
-        self.assertTrue(m.is_over())
-        self.assertEqual(m.champion(), 0)
+        self.assertTrue(m.is_over())  # 2-0 with one round left can't be caught
+        self.assertEqual(m.champion(make_players(2)), 0)
 
-    def test_tie_goes_to_sudden_death(self):
-        m = MatchState(3, [0, 1, 2])
+    def test_fixed_length_never_exceeds_max_rounds(self):
+        for key, cap in (("single", 1), ("rounds3", 3), ("rounds5", 5), ("first2", 5)):
+            m = MatchState(key, list(range(6)))
+            for r in range(cap):
+                self.assertFalse(m.is_over(), (key, r))
+                m.start_round()
+                m.record_round(r % 6 if r % 2 == 0 else None)  # spread wins + draws
+            self.assertTrue(m.is_over(), key)
+            self.assertEqual(m.round_number, cap)
+
+    def test_first_to_two(self):
+        m = MatchState("first2", [0, 1, 2])
         for w in (0, 1, 2):
             m.start_round(); m.record_round(w)
         self.assertFalse(m.is_over())
-        m.start_round()
-        self.assertTrue(m.is_sudden_death())
-        m.record_round(1)
-        self.assertTrue(m.is_over())
-        self.assertEqual(m.champion(), 1)
-
-    def test_draw_rounds(self):
-        m = MatchState(1, [0, 1])
-        m.start_round(); m.record_round(None)
-        self.assertFalse(m.is_over())
         m.start_round(); m.record_round(1)
-        self.assertEqual(m.champion(), 1)
+        self.assertTrue(m.is_over())
+        self.assertEqual(m.champion(make_players(3)), 1)
+
+    def test_tie_on_wins_broken_by_damage_then_kos_then_hits(self):
+        players = make_players(3)
+        m = MatchState("rounds3", [0, 1, 2])
+        for w in (0, 1, 2):
+            m.start_round(); m.record_round(w)
+        self.assertTrue(m.is_over())
+        players[0].damage_dealt, players[1].damage_dealt, players[2].damage_dealt = 90, 140, 140
+        players[1].kills, players[2].kills = 2, 3
+        self.assertEqual(m.champion(players), 2)
+        self.assertEqual(m.decided_by(players), "KOs (3 vs 2)")
+        players[2].kills = 2
+        players[1].hits = 5
+        self.assertEqual(m.champion(players), 1)
+        self.assertEqual([p.id for p in m.standings(players)], [1, 2, 0])
+
+    def test_complete_tie_has_no_single_champion(self):
+        players = make_players(2)
+        m = MatchState("single", [0, 1])
+        m.start_round(); m.record_round(None)
+        self.assertTrue(m.is_over())
+        self.assertIsNone(m.champion(players))
+
+    def test_unknown_format_falls_back(self):
+        self.assertEqual(MatchState("best-of-99", [0, 1]).format_key, "rounds3")
 
 
 class TestArenas(unittest.TestCase):

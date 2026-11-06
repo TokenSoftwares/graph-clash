@@ -20,7 +20,7 @@ PAGES = [
         "A direct hit deals 25 damage. Explosions also deal 10 splash damage and blow holes in soft terrain.",
         "Bright-topped blocks are destructible. Steel (grey) blocks are not.",
         "If the ground under someone is destroyed, they fall. Falling off the map eliminates them.",
-        "Last player standing wins the round. Win enough rounds to become match champion.",
+        "Last player standing wins the round. Win the most rounds to become match champion (see Matches).",
     ]),
     ("Equations", [
         "The curve is anchored at you: the game draws  y = f(x) - f(0),  so every shot starts at your feet.",
@@ -38,6 +38,14 @@ PAGES = [
         "Esc  -  pause menu (resume, restart round, settings, quit)",
         "HISTORY button  -  see every shot this match; click one to reuse it",
         "?  -  quick reference of functions;  F11  -  fullscreen",
+    ]),
+    ("Matches", [
+        "Last player standing wins the round. If the turn limit runs out (15 turns each), most HP wins it.",
+        "A round where nobody survives, or the leaders have equal HP at the limit, is a draw - no win for anyone.",
+        "3 Rounds / 5 Rounds: most round wins is champion. The match ends early once nobody can catch up.",
+        "First to 2 wins: the first player to win two rounds is champion. It stops after 5 rounds at most.",
+        "Single round: one round decides it.",
+        "Tied on round wins? Most damage dealt wins, then most KOs, then most direct hits.",
     ]),
     ("Tips", [
         "Start with lines: target 10 units away and 2 units up?  y = 0.2*x.",
@@ -57,7 +65,7 @@ class HowToPlayScene(Scene):
         super().__init__(app)
         self.bg = background or AnimatedBackground(quality=app.settings.graphics_quality)
         self.page = 0
-        self.tabs = [Button((120 + i * 180, 110, 168, 44), name, lambda i=i: self._set_page(i), "primary", 17)
+        self.tabs = [Button((40 + i * 176, 110, 164, 44), name, lambda i=i: self._set_page(i), "primary", 17)
                      for i, (name, _) in enumerate(PAGES)]
         self.back = Button((40, 640, 180, 54), "BACK", self.app.go_to_menu, "ghost")
         self.demo_index = 0

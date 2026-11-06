@@ -14,20 +14,24 @@ CARDS_X = 188
 
 
 class HUD:
-    def draw_top(self, surf, *, players, current, round_no, rounds_total, sudden_death, turn_no,
-                 wins, target_wins, timer_left, timer_total, t) -> None:
+    def draw_top(self, surf, *, players, current, match, turn_no, timer_left, timer_total, t) -> None:
         bar = pygame.Rect(0, 0, config.SCREEN_W, 66)
         draw.panel(surf, bar.inflate(0, 0), (10, 12, 28), None, radius=0, alpha=230)
         pygame.draw.line(surf, theme.BORDER, (0, bar.bottom), (bar.right, bar.bottom))
 
-        title = "SUDDEN DEATH" if sudden_death else f"ROUND {round_no} / {rounds_total}"
-        draw.draw_text(surf, title, (18, 14), 17, theme.PINK if sudden_death else theme.TEXT, bold=True)
+        fmt = match.format
+        final = match.is_final_round and fmt.max_rounds > 1
+        title = f"ROUND {match.round_number} / {fmt.max_rounds}"
+        draw.draw_text(surf, title, (18, 14), 17, theme.PINK if final else theme.TEXT, bold=True)
         draw.draw_text(surf, f"TURN {turn_no}", (18, 38), 13, theme.TEXT_DIM, bold=True)
-        draw.draw_text(surf, f"first to {target_wins}", (90, 38), 12, theme.TEXT_FAINT)
+        note = f"first to {fmt.target_wins}" if fmt.target_wins else ("final round" if final else "most wins")
+        draw.draw_text(surf, note, (90, 38), 12, theme.TEXT_FAINT)
+        wins = match.wins
+        pips = fmt.target_wins or fmt.max_rounds
 
         for i, p in enumerate(players):
             self._card(surf, pygame.Rect(CARDS_X + i * (CARD_W + CARD_GAP), 8, CARD_W, CARD_H), p,
-                       p is current, wins.get(p.id, 0), target_wins, t)
+                       p is current, wins.get(p.id, 0), pips, t)
 
         if timer_total:
             self._timer(surf, (1166, 33), timer_left, timer_total, t)

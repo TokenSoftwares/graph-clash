@@ -10,6 +10,7 @@ import pygame
 from game import config
 from game.arena import FIXED_SEEDS, MAP_INFO, build_arena
 from game.match import MatchConfig, ParticipantConfig
+from game.turn_manager import MATCH_FORMATS, TIEBREAK_RULE, get_format
 from gfx import draw, theme
 from gfx.background import AnimatedBackground
 from gfx.terrain_view import TerrainRenderer
@@ -27,10 +28,6 @@ MAP_LABELS = [n for _, n, _ in MAP_INFO] + ["Random each round"]
 MAP_DESCRIPTIONS = [d for _, _, d in MAP_INFO] + ["A different arena every round."]
 
 
-def rounds_label(n: int) -> str:
-    return "Single round" if n == 1 else f"Best of {n}"
-
-
 class PlayerSetupScene(Scene):
     def __init__(self, app, base_config: MatchConfig | None = None):
         super().__init__(app)
@@ -45,18 +42,16 @@ class PlayerSetupScene(Scene):
 
         x, w = RIGHT.x + 24, RIGHT.w - 48
         map_index = MAP_OPTIONS.index(cfg.map_key) if cfg.map_key in MAP_OPTIONS else 0
-        rounds = list(config.ROUND_OPTIONS)
-        if cfg.rounds not in rounds:
-            rounds.append(cfg.rounds)
-        self.round_values = rounds
+        cfg.format = get_format(cfg.format).key
+        format_keys = [f.key for f in MATCH_FORMATS]
         timers = list(config.TURN_TIMER_OPTIONS)
         self.map_cycler = Cycler((x, RIGHT.y + 56, w, 40), "Arena", MAP_LABELS, map_index, self._map_changed,
                                  value_width=270)
-        y = RIGHT.y + 300
+        y = RIGHT.y + 246
         self.option_widgets = [
             self.map_cycler,
-            Cycler((x, y, w, 36), "Rounds", [rounds_label(r) for r in rounds], rounds.index(cfg.rounds),
-                   lambda i: setattr(self.cfg, "rounds", self.round_values[i]), value_width=220),
+            Cycler((x, y, w, 36), "Match format", [f.label for f in MATCH_FORMATS], format_keys.index(cfg.format),
+                   lambda i: setattr(self.cfg, "format", format_keys[i]), value_width=220),
             Cycler((x, y + 44, w, 36), "AI difficulty", config.AI_DIFFICULTIES,
                    config.AI_DIFFICULTIES.index(cfg.ai_difficulty) if cfg.ai_difficulty in config.AI_DIFFICULTIES else 1,
                    lambda i: setattr(self.cfg, "ai_difficulty", config.AI_DIFFICULTIES[i]), value_width=220),
@@ -282,18 +277,22 @@ class PlayerSetupScene(Scene):
 
         draw.panel(surf, RIGHT, theme.PANEL, theme.BORDER, radius=16, alpha=230)
         draw.draw_text(surf, "MATCH OPTIONS", (RIGHT.x + 24, RIGHT.y + 20), 18, theme.TEXT, bold=True)
-        prev = pygame.Rect(RIGHT.x + 24, RIGHT.y + 106, RIGHT.w - 48, 160)
+        prev = pygame.Rect(RIGHT.x + 24, RIGHT.y + 104, RIGHT.w - 48, 110)
         if self.preview_surface is not None:
-            img = pygame.transform.smoothscale(self.preview_surface, (320, 160))
+            img = pygame.transform.smoothscale(self.preview_surface, (220, 110))
             surf.blit(img, img.get_rect(center=prev.center))
             pygame.draw.rect(surf, theme.BORDER, img.get_rect(center=prev.center), 1)
         else:
             draw.panel(surf, prev, theme.PANEL_LIGHT, theme.BORDER, radius=10)
             draw.draw_text(surf, "?", prev.center, 64, theme.PURPLE, "center", bold=True)
         desc = MAP_DESCRIPTIONS[self.map_cycler.index]
-        draw.draw_text(surf, desc, (RIGHT.centerx, prev.bottom + 16), 13, theme.TEXT_DIM, "center")
+        draw.draw_text(surf, desc, (RIGHT.centerx, prev.bottom + 14), 13, theme.TEXT_DIM, "center")
         for w in self.option_widgets:
             w.draw(surf)
+        rules_y = self.option_widgets[-1].rect.bottom + 10
+        rules = get_format(self.cfg.format).rules + "  " + TIEBREAK_RULE
+        for k, line in enumerate(draw.wrap_text(rules, 12, RIGHT.w - 48)[:3]):
+            draw.draw_text(surf, line, (RIGHT.x + 24, rules_y + k * 16), 12, theme.TEXT_DIM)
 
         self.back.draw(surf)
         self.start.draw(surf)

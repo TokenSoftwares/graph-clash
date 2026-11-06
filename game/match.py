@@ -19,7 +19,7 @@ class ParticipantConfig:
 class MatchConfig:
     participants: list = field(default_factory=list)
     map_key: str = "classic"          # classic | mountain | chaos | random
-    rounds: int = 3                   # best of N
+    format: str = "rounds3"           # key in turn_manager.MATCH_FORMATS
     ai_difficulty: str = "Medium"
     preview: str = "Full"             # Full | Partial | Off
     turn_timer: int = 0               # seconds, 0 = off

@@ -74,7 +74,7 @@ class BattleScene(Scene):
         self.players = [Player(i, pc.name, pc.color, is_bot=pc.is_bot)
                         for i, pc in enumerate(match_config.participants)]
         self.by_id = {p.id: p for p in self.players}
-        self.match = MatchState(match_config.rounds, [p.id for p in self.players])
+        self.match = MatchState(match_config.format, [p.id for p in self.players])
         self.view = ArenaView(ARENA_AREA, config.WORLD_BOUNDS)
         self.effects = EffectsManager(self.settings)
         self.camera = Camera(self.settings)
@@ -135,8 +135,9 @@ class BattleScene(Scene):
         self.bar.set_enabled(False)
         self.bar.set_message("Round over", INFO)
         self.history.visible = False
-        self.round_overlay = RoundOverlay(self.players, self.match.wins, winner, self.match.round_number,
-                                          self.match.is_over(), self._continue, by_limit)
+        self.round_overlay = RoundOverlay(self.match.standings(self.players), self.match.wins, winner,
+                                          self.match.round_number, self.match.is_over(), self._continue, by_limit,
+                                          max_rounds=self.match.max_rounds)
         self.app.audio.play("victory")
 
     def _continue(self) -> None:
@@ -296,8 +297,9 @@ class BattleScene(Scene):
         for pid, dmg in impact.damage.items():
             victim = self.by_id[pid]
             direct = pid == impact.direct_hit
+            dealt = min(dmg, victim.hp)  # count real damage only (no overkill): it breaks match ties
             killed = victim.take_damage(dmg)
-            shooter.damage_dealt += dmg
+            shooter.damage_dealt += dealt
             self.effects.text(victim.x, victim.y + 1.8, f"-{dmg}", theme.RED if direct else theme.ORANGE,
                               28 if direct else 20)
             if killed:
@@ -494,9 +496,8 @@ class BattleScene(Scene):
         self.view.draw_frame(surf, off)
         self._draw_readout(surf)
 
-        self.hud.draw_top(surf, players=self.players, current=self.current, round_no=self.match.round_number,
-                          rounds_total=self.match.rounds_total, sudden_death=self.match.is_sudden_death(),
-                          turn_no=self.turns.turn_number, wins=self.match.wins, target_wins=self.match.target_wins,
+        self.hud.draw_top(surf, players=self.players, current=self.current, match=self.match,
+                          turn_no=self.turns.turn_number,
                           timer_left=self.timer_left, timer_total=self.config.turn_timer if self.state == AIMING else 0,
                           t=self.t)
         self.pause_btn.draw(surf)
@@ -508,7 +509,8 @@ class BattleScene(Scene):
                            bold=True, shadow=True)
 
         center = (self.view.rect.centerx, self.view.rect.y + 150)
-        title = "SUDDEN DEATH" if self.match.is_sudden_death() else f"ROUND {self.match.round_number}"
+        title = "FINAL ROUND" if self.match.is_final_round and self.match.max_rounds > 1 \
+            else f"ROUND {self.match.round_number}"
         draw_banner(surf, title, theme.PURPLE, self.round_banner_age, 1.4, sub=self.arena.name, center=center)
         if self.turn_banner_age >= 0 and self.current is not None and self.state != ROUND_OVER:
             p = self.current

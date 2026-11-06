@@ -53,9 +53,9 @@ MAX_AST_NODES = 160
 # --- Match setup -------------------------------------------------------------
 MIN_PARTICIPANTS = 2
 TURNS_PER_PLAYER_LIMIT = 15  # round ends after 15 x players turns; most HP wins
+# Match formats (round counts, tiebreaks) live in game/turn_manager.py: MATCH_FORMATS.
 MAX_PARTICIPANTS = 6
 TURN_TIMER_OPTIONS = (0, 30, 45, 60, 90)
-ROUND_OPTIONS = (1, 3, 5, 7, 2, 4, 6, 8, 9, 10)  # cycled in the setup screen
 AI_DIFFICULTIES = ("Easy", "Medium", "Hard")
 PREVIEW_MODES = ("Full", "Partial", "Off")
 PARTIAL_PREVIEW_LENGTH = 9.0  # world units shown in "Partial" preview mode

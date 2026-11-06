@@ -148,11 +148,11 @@ class TestSceneFlows(unittest.TestCase):
         pygame.event.clear()
         getattr(self.app, "_held_keys", set()).clear()
 
-    def _battle(self, bots=0, rounds=3, seed=5, difficulty="Medium"):
+    def _battle(self, bots=0, fmt="rounds3", seed=5, difficulty="Medium"):
         from game.match import MatchConfig, ParticipantConfig
         from modes.battle import BattleScene
         parts = [ParticipantConfig(f"P{i}", config.PLAYER_COLORS[i][1], is_bot=i < bots) for i in range(2)]
-        cfg = MatchConfig(parts, map_key="classic", rounds=rounds, ai_difficulty=difficulty, seed=seed)
+        cfg = MatchConfig(parts, map_key="classic", format=fmt, ai_difficulty=difficulty, seed=seed)
         scene = BattleScene(self.app, cfg)
         self.app.change_scene(scene, fade=False)
         return scene
@@ -200,7 +200,7 @@ class TestSceneFlows(unittest.TestCase):
 
     def test_bot_match_completes(self):
         from modes.battle import ROUND_OVER
-        b = self._battle(bots=2, rounds=1, seed=11, difficulty="Hard")
+        b = self._battle(bots=2, fmt="single", seed=11, difficulty="Hard")
         for _ in range(60 * 60 * 20):
             b.update(1 / 60)
             if b.state == ROUND_OVER and b.round_overlay.age > 0.7:
@@ -208,7 +208,7 @@ class TestSceneFlows(unittest.TestCase):
                     break
                 b._continue()
         self.assertTrue(b.match.is_over())
-        self.assertIsNotNone(b.match.champion())
+        self.assertIsNotNone(b.match.champion(b.players))
 
     def test_practice_input_focused_on_entry(self):
         from modes.practice import PracticeScene

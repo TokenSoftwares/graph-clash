@@ -76,7 +76,7 @@ def play_match(job: dict) -> dict:
     battle.BotPlanner = planner_factory
     try:
         parts = [ParticipantConfig(f"{d[0]}{i}", config.PLAYER_COLORS[i][1], True) for i, d in enumerate(diffs)]
-        cfg = MatchConfig(parts, map_key=job["arena"], rounds=job["rounds"], ai_difficulty=diffs[0],
+        cfg = MatchConfig(parts, map_key=job["arena"], format=job["format"], ai_difficulty=diffs[0],
                           turn_timer=0, seed=job["seed"])
         scene = battle.BattleScene(app, cfg)
         starters = [scene.turns.current.id]
@@ -102,7 +102,7 @@ def play_match(job: dict) -> dict:
         return {
             "suite": job["suite"], "arena": job["arena"], "difficulties": diffs, "seed": job["seed"],
             "players": len(diffs), "round_winners": winners, "starters": starters[:len(winners)],
-            "round_turns": round_turns, "champion": scene.match.champion(), "stuck": stuck,
+            "round_turns": round_turns, "champion": scene.match.champion(scene.players), "stuck": stuck,
             "sim_seconds": frames * SIM_DT, "seats": per_seat,
         }
     finally:
@@ -158,19 +158,19 @@ def build_jobs(root: str, seeds: int, suites: list) -> list:
                 for arena in ARENAS:
                     for d in DIFFICULTIES:
                         jobs.append({"root": root, "suite": "mirror", "arena": arena, "difficulties": [d] * n,
-                                     "seed": 1000 * s + n * 10 + ARENAS.index(arena), "rounds": 3})
+                                     "seed": 1000 * s + n * 10 + ARENAS.index(arena), "format": "rounds3"})
         if "duel" in suites:
             for rep in range(4):
                 for arena in ARENAS:
                     for d in DIFFICULTIES:
                         jobs.append({"root": root, "suite": "duel", "arena": arena, "difficulties": [d] * 2,
-                                     "seed": 9000 + 1000 * s + 100 * rep + ARENAS.index(arena), "rounds": 3})
+                                     "seed": 9000 + 1000 * s + 100 * rep + ARENAS.index(arena), "format": "rounds3"})
         if "mixed" in suites:
             for arena in ARENAS:
                 for rot in range(3):
                     order = [DIFFICULTIES[(i + rot) % 3] for i in range(3)]
                     jobs.append({"root": root, "suite": "mixed", "arena": arena, "difficulties": order,
-                                 "seed": 5000 + 1000 * s + 10 * rot + ARENAS.index(arena), "rounds": 3})
+                                 "seed": 5000 + 1000 * s + 10 * rot + ARENAS.index(arena), "format": "rounds3"})
     return jobs
 
 

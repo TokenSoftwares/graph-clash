@@ -206,7 +206,9 @@ class HistoryPanel:
 
 
 class RoundOverlay:
-    def __init__(self, players, wins, winner, round_no, match_over, on_continue, by_limit=False):
+    def __init__(self, players, wins, winner, round_no, match_over, on_continue, by_limit=False, max_rounds=None):
+        """``players`` must already be ranked (MatchState.standings)."""
+        self.max_rounds = max_rounds
         self.by_limit = by_limit
         self.players = players
         self.wins = wins
@@ -239,7 +241,8 @@ class RoundOverlay:
         color = self.winner.color if self.winner else theme.TEXT_DIM
         draw.panel(surf, rect.inflate(14, 14), draw.scale_color(color, 0.4), None, radius=22, alpha=int(90 * k))
         draw.panel(surf, rect, theme.PANEL, color, radius=18, alpha=250, width=2)
-        head = f"ROUND {self.round_no} - TURN LIMIT REACHED" if self.by_limit else f"ROUND {self.round_no} COMPLETE"
+        of = f" OF {self.max_rounds}" if self.max_rounds else ""
+        head = f"ROUND {self.round_no}{of} - TURN LIMIT REACHED" if self.by_limit else f"ROUND {self.round_no}{of} COMPLETE"
         draw.draw_text(surf, head, (rect.centerx, rect.y + 22), 16, theme.TEXT_DIM,
                        "midtop", bold=True)
         if self.by_limit:
@@ -249,8 +252,7 @@ class RoundOverlay:
         img = draw.glow_title(draw.fit_text(title, 34, rect.w - 60, bold=True), 34, (255, 255, 255), color)
         draw.blit_add(surf, img, img.get_rect(center=(rect.centerx, rect.y + 80)), k)
         y = rect.y + 130
-        ranking = sorted(self.players, key=lambda p: (-self.wins.get(p.id, 0), -p.damage_dealt))
-        for p in ranking:
+        for p in self.players:
             r = pygame.Rect(rect.x + 40, y, rect.w - 80, 38)
             draw.panel(surf, r, theme.PANEL_LIGHT, draw.scale_color(p.color, 0.6), radius=8, width=1)
             pygame.draw.circle(surf, p.color, (r.x + 18, r.centery), 7)
