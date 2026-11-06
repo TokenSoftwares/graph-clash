@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
+import time
+from collections import OrderedDict, deque
 
 import pygame
 
@@ -12,8 +13,31 @@ from . import theme
 _text_cache: "OrderedDict[tuple, pygame.Surface]" = OrderedDict()
 _TEXT_CACHE_MAX = 800
 _panel_cache: dict = {}
-_glow_cache: dict = {}
-_title_cache: dict = {}
+_glow_cache: "OrderedDict[tuple, pygame.Surface]" = OrderedDict()
+_GLOW_CACHE_MAX = 400
+_title_cache: "OrderedDict[tuple, pygame.Surface]" = OrderedDict()
+_TITLE_CACHE_MAX = 48
+_wrap_cache: "OrderedDict[tuple, list]" = OrderedDict()
+_warmup: deque = deque()
+
+
+# --- warm-up ---------------------------------------------------------------------
+def queue_warmup(fn) -> None:
+    """Defer an expensive cache fill (font size, glow title...) to an idle slice of a later frame."""
+    _warmup.append(fn)
+
+
+def run_warmup(budget: float = 0.003) -> None:
+    """Run queued warm-up work for up to ``budget`` seconds (at least one item if any is queued)."""
+    deadline = time.perf_counter() + budget
+    while _warmup:
+        fn = _warmup.popleft()
+        try:
+            fn()
+        except Exception:
+            pass
+        if time.perf_counter() >= deadline:
+            break
 
 
 # --- math helpers ---------------------------------------------------------------
@@ -48,7 +72,8 @@ def render_text(text: str, size: int, color: tuple, bold: bool = False, mono: bo
     if surf is not None:
         _text_cache.move_to_end(key)
         return surf
-    surf = theme.font(size, bold, mono).render(text, True, color)
+    f = theme.font(size, bold, mono)
+    surf = f.render(theme.drawable(text, f), True, color)
     _text_cache[key] = surf
     if len(_text_cache) > _TEXT_CACHE_MAX:
         _text_cache.popitem(last=False)
@@ -79,6 +104,18 @@ def fit_text(text: str, size: int, max_width: int, bold: bool = False, mono: boo
 
 
 def wrap_text(text: str, size: int, max_width: int, bold: bool = False) -> list:
+    key = (text, size, max_width, bold)
+    cached = _wrap_cache.get(key)
+    if cached is not None:
+        return cached
+    lines = _wrap(text, size, max_width, bold)
+    _wrap_cache[key] = lines
+    if len(_wrap_cache) > 256:
+        _wrap_cache.popitem(last=False)
+    return lines
+
+
+def _wrap(text: str, size: int, max_width: int, bold: bool) -> list:
     f = theme.font(size, bold)
     lines, line = [], ""
     for word in text.split():
@@ -95,25 +132,41 @@ def wrap_text(text: str, size: int, max_width: int, bold: bool = False) -> list:
 
 
 def glow_title(text: str, size: int, color: tuple, glow_color: tuple) -> pygame.Surface:
+    """Bright text with a soft neon halo (for use with BLEND_RGB_ADD). Cached, LRU-bounded.
+
+    The halo is blurred on a quarter-size canvas and scaled up once, which looks the same as
+    blurring at full size but costs a fraction of the time (this matters in the browser build).
+    """
     key = (text, size, color, glow_color)
-    if key in _title_cache:
-        return _title_cache[key]
-    core = theme.font(size, bold=True).render(text, True, color)
+    cached = _title_cache.get(key)
+    if cached is not None:
+        _title_cache.move_to_end(key)
+        return cached
+    f = theme.font(size, bold=True)
+    text = theme.drawable(text, f)
+    core = f.render(text, True, color)
     pad = size // 2
     w, h = core.get_width() + pad * 2, core.get_height() + pad * 2
-    out = pygame.Surface((w, h))
-    out.fill((0, 0, 0))
-    halo = theme.font(size, bold=True).render(text, True, glow_color)
     base = pygame.Surface((w, h))
     base.fill((0, 0, 0))
-    base.blit(halo, (pad, pad))
-    for factor, strength in ((8, 3), (4, 2), (2, 1)):
-        small = pygame.transform.smoothscale(base, (max(1, w // factor), max(1, h // factor)))
-        blurred = pygame.transform.smoothscale(small, (w, h))
-        for _ in range(strength):
-            out.blit(blurred, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    base.blit(f.render(text, True, glow_color), (pad, pad))
+    qw, qh = max(1, w // 4), max(1, h // 4)
+    quarter = pygame.transform.smoothscale(base, (qw, qh))
+    halo = pygame.Surface((qw, qh))
+    halo.fill((0, 0, 0))
+    wide = pygame.transform.smoothscale(pygame.transform.smoothscale(quarter, (max(1, qw // 2), max(1, qh // 2))),
+                                        (qw, qh))
+    for _ in range(3):
+        halo.blit(wide, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    for _ in range(2):
+        halo.blit(quarter, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
+    out = pygame.transform.smoothscale(halo, (w, h))
+    half = pygame.transform.smoothscale(pygame.transform.smoothscale(base, (max(1, w // 2), max(1, h // 2))), (w, h))
+    out.blit(half, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
     out.blit(core, (pad, pad))
     _title_cache[key] = out
+    if len(_title_cache) > _TITLE_CACHE_MAX:
+        _title_cache.popitem(last=False)
     return out
 
 
@@ -161,17 +214,21 @@ def dim_screen(surf, alpha: int = 150) -> None:
 # --- glow -----------------------------------------------------------------------
 def glow_sprite(color: tuple, radius: int) -> pygame.Surface:
     radius = max(2, int(radius))
+    # Fading particles change colour every frame; quantising keeps the cache from churning.
+    color = tuple(min(255, (c + 4) & ~7) for c in color)
     key = (color, radius)
     s = _glow_cache.get(key)
-    if s is None:
-        s = pygame.Surface((radius * 2, radius * 2))
-        s.fill((0, 0, 0))
-        for r in range(radius, 0, -1):
-            k = (1.0 - r / radius) ** 2
-            pygame.draw.circle(s, scale_color(color, k * 0.9), (radius, radius), r)
-        if len(_glow_cache) > 300:
-            _glow_cache.clear()
-        _glow_cache[key] = s
+    if s is not None:
+        _glow_cache.move_to_end(key)
+        return s
+    s = pygame.Surface((radius * 2, radius * 2))
+    s.fill((0, 0, 0))
+    for r in range(radius, 0, -1):
+        k = (1.0 - r / radius) ** 2
+        pygame.draw.circle(s, scale_color(color, k * 0.9), (radius, radius), r)
+    _glow_cache[key] = s
+    if len(_glow_cache) > _GLOW_CACHE_MAX:
+        _glow_cache.popitem(last=False)
     return s
 
 
@@ -219,11 +276,21 @@ def dashed_polyline(surf, points, color, width=2, dash=10.0, gap=7.0, phase=0.0)
             pos = (pos + step) % period
 
 
+_gradient_cache: dict = {}
+
+
 def vertical_gradient(size: tuple, top: tuple, bottom: tuple) -> pygame.Surface:
-    w, h = size
-    s = pygame.Surface((w, h))
-    for y in range(h):
-        pygame.draw.line(s, lerp_color(top, bottom, y / max(1, h - 1)), (0, y), (w, y))
+    """Cached; callers blit it and must not draw on it."""
+    key = (tuple(size), tuple(top), tuple(bottom))
+    s = _gradient_cache.get(key)
+    if s is None:
+        w, h = size
+        s = pygame.Surface((w, h))
+        for y in range(h):
+            pygame.draw.line(s, lerp_color(top, bottom, y / max(1, h - 1)), (0, y), (w, y))
+        if len(_gradient_cache) > 16:
+            _gradient_cache.clear()
+        _gradient_cache[key] = s
     return s
 
 

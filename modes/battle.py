@@ -126,7 +126,18 @@ class BattleScene(Scene):
         self.round_overlay = None
         self.round_banner_age = 0.0
         self.turn_limit = config.TURNS_PER_PLAYER_LIMIT * len(self.players)
+        self._queue_title_warmup()
         self._begin_turn(self.turns.start(), delay=1.3)
+
+    def _queue_title_warmup(self) -> None:
+        """Pre-render this round's banner/result titles during idle frames (avoids first-use hitches)."""
+        white = (255, 255, 255)
+        for p in self.players:
+            draw.queue_warmup(lambda p=p: draw.glow_title(f"{p.name.upper()}'S TURN", 44, white, p.color))
+            for suffix in ("WINS THE ROUND", "WINS ON HEALTH"):
+                draw.queue_warmup(lambda p=p, suffix=suffix: draw.glow_title(
+                    draw.fit_text(f"{p.name.upper()} {suffix}", 34, 560, bold=True), 34, white, p.color))
+            draw.queue_warmup(lambda p=p: draw.glow_title(p.name.upper(), 72, white, p.color))
 
     def _end_round(self, by_limit: bool = False) -> None:
         winner = self.turns.hp_leader() if by_limit else self.turns.round_winner()

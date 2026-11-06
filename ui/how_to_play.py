@@ -60,6 +60,20 @@ PAGES = [
 DEMOS = ["0.3*x", "-0.06*x^2 + 1.2*x", "3*sin(x/2)", "x^3/300 - 0.5*x", "abs(x - 8) - 8", "log(x + 1)*2"]
 
 
+BODY_TEXT_SIZE = 17
+BODY_TEXT_WIDTH = 760 - 70
+
+
+def warmup_jobs() -> list:
+    """Pre-render every tutorial line (queued while the main menu is idle) so opening it doesn't stall."""
+    jobs = []
+    for _, lines in PAGES:
+        for line in lines:
+            jobs.append(lambda line=line: [draw.render_text(part, BODY_TEXT_SIZE, theme.TEXT)
+                                           for part in draw.wrap_text(line, BODY_TEXT_SIZE, BODY_TEXT_WIDTH)])
+    return jobs
+
+
 class HowToPlayScene(Scene):
     def __init__(self, app, background=None):
         super().__init__(app)
@@ -118,10 +132,10 @@ class HowToPlayScene(Scene):
         draw.panel(surf, body, theme.PANEL, theme.BORDER, radius=16, alpha=235)
         y = body.y + 26
         for line in PAGES[self.page][1]:
-            for k, part in enumerate(draw.wrap_text(line, 17, body.w - 70)):
+            for k, part in enumerate(draw.wrap_text(line, BODY_TEXT_SIZE, BODY_TEXT_WIDTH)):
                 if k == 0:
                     pygame.draw.circle(surf, theme.GREEN, (body.x + 26, y + 11), 3)
-                draw.draw_text(surf, part, (body.x + 40, y), 17, theme.TEXT)
+                draw.draw_text(surf, part, (body.x + 40, y), BODY_TEXT_SIZE, theme.TEXT)
                 y += 26
             y += 12
 

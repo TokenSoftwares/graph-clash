@@ -48,6 +48,9 @@ class App:
 
         from ui import widgets
         widgets.SOUND_HOOK = self.audio.play
+        from gfx import draw, theme
+        for job in theme.font_warmup_jobs():
+            draw.queue_warmup(job)
 
     def _set_icon(self) -> None:
         icon = pygame.Surface((32, 32), pygame.SRCALPHA)
@@ -158,6 +161,8 @@ class App:
             self.screen.blit(shade, (0, 0))
         self._draw_overlay(dt)
         pygame.display.flip()
+        from gfx import draw
+        draw.run_warmup(0.003)  # fill font/title caches in idle slices so later screens don't hitch
 
     def _draw_overlay(self, dt: float) -> None:
         from gfx import draw, theme

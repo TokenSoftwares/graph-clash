@@ -184,7 +184,7 @@ class PlayerSetupScene(Scene):
         seed = self._preview_seed if self.cfg.randomize else FIXED_SEEDS[key]
         arena = build_arena(key, seed)
         thumb = TerrainRenderer(arena.terrain, arena.theme).thumbnail((400, 200))
-        surf = draw.vertical_gradient((400, 200), theme.ARENA_BG_TOP, theme.ARENA_BG_BOTTOM)
+        surf = draw.vertical_gradient((400, 200), theme.ARENA_BG_TOP, theme.ARENA_BG_BOTTOM).copy()  # drawn on
         for gx in range(0, 400, 20):
             pygame.draw.line(surf, theme.GRID_MINOR, (gx, 0), (gx, 200))
         for gy in range(0, 200, 20):

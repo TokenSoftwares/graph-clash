@@ -28,6 +28,9 @@ class MainMenu(Scene):
         ]
         self.buttons = [Button((640 - 170, 330 + i * 68, 340, 56), text, fn, style, 22)
                         for i, (text, fn, style) in enumerate(items)]
+        from .how_to_play import warmup_jobs
+        for job in warmup_jobs():
+            draw.queue_warmup(job)
         self.selected = -1
 
     def _play(self) -> None:
