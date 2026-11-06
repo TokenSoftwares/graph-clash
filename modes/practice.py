@@ -85,6 +85,7 @@ class PracticeScene(Scene):
         self.t = 0.0
         self._build_world()
         self.bar.set_text("0.5*x")
+        self.bar.focus()  # typing works immediately, as in battle mode
 
     @property
     def bounds(self) -> tuple:

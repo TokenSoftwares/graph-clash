@@ -96,8 +96,13 @@ class BattleScene(Scene):
         self._start_round()
 
     # ------------------------------------------------------------------ rounds
+    STAT_FIELDS = ("shots", "hits", "damage_dealt", "kills")
+
     def _start_round(self) -> None:
         self.match.start_round()
+        # Snapshot so "Restart round" can undo the aborted round's statistics.
+        self._round_start_stats = {p.id: tuple(getattr(p, f) for f in self.STAT_FIELDS) for p in self.players}
+        self._round_start_records = len(self.records)
         key = self.config.map_key if self.config.map_key in MAP_KEYS else self.rng.choice(MAP_KEYS)
         seed = self.rng.randrange(1 << 30) if self.config.randomize else FIXED_SEEDS[key]
         self.arena = build_arena(key, seed)
@@ -140,6 +145,10 @@ class BattleScene(Scene):
 
     def _restart_round(self) -> None:
         self.pause_menu.visible = False
+        for p in self.players:
+            for f, v in zip(self.STAT_FIELDS, self._round_start_stats[p.id]):
+                setattr(p, f, v)
+        del self.records[self._round_start_records:]  # in place: the history panel shares this list
         self.match.round_number -= 1
         self._start_round()
 

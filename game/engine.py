@@ -44,6 +44,7 @@ class App:
         self._fade_dir = 0        # +1 fading out, -1 fading in
         self.last_config = None   # remembered match setup
         self.toast = None         # (text, time_left)
+        self._held_keys: set = set()
 
         from ui import widgets
         widgets.SOUND_HOOK = self.audio.play
@@ -101,11 +102,31 @@ class App:
         self.settings.save()
         pygame.quit()
 
+    # Keys that trigger one-shot actions (fire, continue, confirm, back). Holding
+    # one down must not repeat the action: OS key-repeat would otherwise fire the
+    # next player's shot or skip a screen after a scene change.
+    ACTION_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_ESCAPE)
+
+    def _is_key_repeat(self, event) -> bool:
+        if event.type == pygame.KEYUP:
+            self._held_keys.discard(event.key)
+            return False
+        if event.type != pygame.KEYDOWN or event.key not in self.ACTION_KEYS:
+            return False
+        if event.key in self._held_keys:
+            return True
+        self._held_keys.add(event.key)
+        return False
+
     def _frame(self, dt: float) -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
                 return
+            if event.type == pygame.WINDOWFOCUSLOST:
+                self._held_keys.clear()  # key-ups are not delivered while unfocused
+            if self._is_key_repeat(event):
+                continue
             if event.type == pygame.KEYDOWN and (
                 event.key == pygame.K_F11
                 or (event.key == pygame.K_RETURN and event.mod & pygame.KMOD_ALT)
