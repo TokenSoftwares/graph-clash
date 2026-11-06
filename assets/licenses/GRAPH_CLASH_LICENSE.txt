@@ -1,0 +1,9 @@
+Graph Clash
+Copyright (c) 2026 Token Softwares. All rights reserved.
+
+This game and its source code are proprietary. No license is granted to copy,
+modify, or redistribute it except as permitted by the storefront it was
+obtained from (e.g. itch.io) or with written permission from Token Softwares.
+
+Third-party components are licensed separately; see
+assets/licenses/THIRD_PARTY_NOTICES.txt and assets/fonts/.

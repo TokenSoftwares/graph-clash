@@ -1,0 +1,68 @@
+GRAPH CLASH - THIRD-PARTY NOTICES
+==================================
+
+Graph Clash is (c) 2026 Token Softwares. All game code, procedurally generated
+graphics, sound effects and music are original works of Token Softwares.
+
+Graph Clash uses the following third-party software and fonts. Their
+licenses are included in this folder or referenced below.
+
+
+FONTS (bundled, unmodified) - SIL Open Font License 1.1
+-------------------------------------------------------
+Inter 4.1
+  Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+  License: assets/fonts/OFL-Inter.txt
+
+JetBrains Mono 2.304
+  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+  License: assets/fonts/OFL-JetBrainsMono.txt
+
+
+DESKTOP BUILDS
+--------------
+pygame 2.6.1 - https://www.pygame.org
+  GNU Lesser General Public License v2.1 (LGPL-2.1): LGPL-2.1.txt
+  pygame is used as an unmodified, separately loaded library. Its source code
+  is available at https://github.com/pygame/pygame. You may replace the pygame
+  library files in the game folder with a compatible version of your own.
+
+SDL 2 (Simple DirectMedia Layer), SDL_mixer, SDL_ttf, SDL_image
+  Copyright (C) 1997-2024 Sam Lantinga <slouken@libsdl.org> - zlib license (below)
+  https://www.libsdl.org
+
+FreeType (font rendering, used through SDL_ttf)
+  Portions of this software are copyright (c) The FreeType Project
+  (www.freetype.org). All rights reserved. Used under the FreeType License (FTL).
+
+Python 3.12 - https://www.python.org
+  Copyright (c) 2001 Python Software Foundation. All rights reserved.
+  Python Software Foundation License Version 2 (PSF-2.0):
+  https://docs.python.org/3/license.html
+
+
+BROWSER BUILD (runtime loaded from the pygbag CDN, pygame-web.github.io)
+------------------------------------------------------------------------
+pygbag 0.9.3 - https://github.com/pygame-web/pygbag - MIT License
+pygame-ce 2.5.7 (WebAssembly build) - https://github.com/pygame-community/pygame-ce - LGPL-2.1 (LGPL-2.1.txt)
+CPython 3.12 (WebAssembly build) - PSF-2.0 (see above)
+SDL 2 / FreeType (WebAssembly builds) - zlib license / FreeType License (see above)
+
+
+ZLIB LICENSE (SDL 2, SDL_mixer, SDL_ttf, SDL_image)
+---------------------------------------------------
+This software is provided 'as-is', without any express or implied warranty.
+In no event will the authors be held liable for any damages arising from the
+use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
