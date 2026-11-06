@@ -24,6 +24,7 @@ class VictoryScene(Scene):
         champ = match.champion(players)
         self.winner = next((p for p in players if p.id == champ), None)
         self.ranking = match.standings(players)
+        self.shows_crown = self.winner is not None  # no crown on a shared victory
         reason = match.decided_by(players)
         if self.winner is None:
             self.summary = f"{match.format.label}  ·  complete tie on wins, damage, KOs and hits"
@@ -105,9 +106,10 @@ class VictoryScene(Scene):
             pygame.draw.circle(surf, (250, 250, 255), (int(cx + ex), int(cy - 5)), 7)
             pygame.draw.circle(surf, (16, 16, 28), (int(cx + ex), int(cy - 5)), 3)
         pygame.draw.arc(surf, (16, 16, 28), (cx - 12, cy - 2, 24, 16), math.pi + 0.3, math.tau - 0.3, 3)
-        crown = [(cx - 20, cy - 34), (cx - 20, cy - 50), (cx - 10, cy - 40), (cx, cy - 56), (cx + 10, cy - 40),
-                 (cx + 20, cy - 50), (cx + 20, cy - 34)]
-        pygame.draw.polygon(surf, theme.YELLOW, crown)
+        if self.shows_crown:
+            crown = [(cx - 20, cy - 34), (cx - 20, cy - 50), (cx - 10, cy - 40), (cx, cy - 56), (cx + 10, cy - 40),
+                     (cx + 20, cy - 50), (cx + 20, cy - 34)]
+            pygame.draw.polygon(surf, theme.YELLOW, crown)
 
         table = pygame.Rect(170, 284, 940, 60 + 44 * len(self.players))
         draw.panel(surf, table, theme.PANEL, theme.BORDER, radius=14, alpha=235)

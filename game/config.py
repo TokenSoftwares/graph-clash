@@ -60,15 +60,17 @@ AI_DIFFICULTIES = ("Easy", "Medium", "Hard")
 PREVIEW_MODES = ("Full", "Partial", "Off")
 PARTIAL_PREVIEW_LENGTH = 9.0  # world units shown in "Partial" preview mode
 
+# Order = default colour for seats 1, 2, 3... It is chosen so the first players' colours stay
+# distinguishable under protanopia/deuteranopia/tritanopia too (see docs/UX_AUDIT.md, P2).
 PLAYER_COLORS = [
-    ("Red", (255, 84, 104)),
     ("Blue", (64, 156, 255)),
-    ("Green", (80, 230, 140)),
-    ("Yellow", (255, 214, 72)),
-    ("Purple", (186, 110, 255)),
     ("Orange", (255, 150, 60)),
+    ("Red", (255, 84, 104)),
     ("Cyan", (60, 228, 236)),
+    ("Yellow", (255, 214, 72)),
     ("Pink", (255, 120, 200)),
+    ("Green", (80, 230, 140)),
+    ("Purple", (186, 110, 255)),
 ]
 
 BOT_NAMES = ["Euler", "Gauss", "Noether", "Turing", "Lovelace", "Riemann", "Hypatia", "Fermat"]
