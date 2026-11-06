@@ -10,7 +10,7 @@ import traceback
 import pygame
 
 from . import config
-from .audio import Audio
+from .audio import Audio, mixer_config
 from .settings import Settings
 
 CRASH_LOG = os.path.join(os.path.expanduser("~"), ".graph_clash", "error.log")
@@ -20,7 +20,7 @@ class App:
     FADE_TIME = 0.22
 
     def __init__(self, settings: Settings | None = None):
-        pygame.mixer.pre_init(22050, -16, 2, 512)
+        pygame.mixer.pre_init(*mixer_config())  # must precede pygame.init()
         pygame.init()
         self.settings = settings or Settings.load()
         pygame.display.set_caption(f"{config.GAME_TITLE} - {config.GAME_SUBTITLE}")
@@ -100,6 +100,7 @@ class App:
             if max_frames is not None and frames >= max_frames:
                 break
         self.settings.save()
+        self.audio.shutdown()
         pygame.quit()
 
     # Keys that trigger one-shot actions (fire, continue, confirm, back). Holding
@@ -158,6 +159,7 @@ class App:
             self.screen.blit(shade, (0, 0))
         self._draw_overlay(dt)
         pygame.display.flip()
+        self.audio.pump()  # starts the music once synthesised; only the main thread touches the mixer
 
     def _draw_overlay(self, dt: float) -> None:
         from gfx import draw, theme
